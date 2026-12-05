@@ -214,13 +214,15 @@ export default function App() {
     }
   }, [settings]);
 
-  // Sync Apps Persistence
+  // Sync Apps Persistence (preserve data: icon URLs for pinned dock apps so they render 100% offline without internet)
   useEffect(() => {
     try {
       const compactApps = apps.map(a => ({
         ...a,
         customIcon:
-          a.customIcon && a.customIcon.startsWith('data:') ? undefined : a.customIcon,
+          a.customIcon && a.customIcon.startsWith('data:') && !a.inDock
+            ? undefined
+            : a.customIcon,
       }));
       localStorage.setItem('kptv_apps_v5', JSON.stringify(compactApps));
     } catch {
@@ -228,10 +230,12 @@ export default function App() {
     }
   }, [apps]);
 
+  const MAX_DOCK_APPS = 8;
   const installedAppsOnly = apps.filter(a => a.isInstalled !== false);
   const dockApps = installedAppsOnly
     .filter(a => a.inDock)
-    .sort((a, b) => a.dockOrder - b.dockOrder);
+    .sort((a, b) => a.dockOrder - b.dockOrder)
+    .slice(0, MAX_DOCK_APPS);
   // Total dock slots: dockApps.length + 1 (More) + 1 (Add App) — No Home button in dock
   const totalDockButtons = dockApps.length + 2;
 
@@ -345,7 +349,7 @@ export default function App() {
           if (next.zone === 'dock') {
             next.dockIndex = Math.min(totalDockButtons - 1, next.dockIndex + 1);
           } else {
-            next.headerIndex = Math.min(2, next.headerIndex + 1);
+            next.headerIndex = Math.min(1, next.headerIndex + 1);
           }
         }
         return next;
@@ -379,8 +383,6 @@ export default function App() {
       }
     } else if (navState.zone === 'header') {
       if (navState.headerIndex === 0) {
-        setActiveModal('source');
-      } else if (navState.headerIndex === 1) {
         if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
           const opened = window.AndroidTvBridge.openWifiSettings();
           if (opened) {
@@ -495,9 +497,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleDpadMove, handleRemoteEnter, handleRemoteBack, handleRemoteHome]);
 
-  // Toggle Pin/Unpin from Home Dock
+  // Toggle Pin/Unpin from Home Dock (Max 8 Apps)
   const handleToggleDockPin = (appId: string) => {
     soundFx.playSelect();
+    const target = apps.find(a => a.id === appId);
+    const currentPinnedCount = apps.filter(a => a.isInstalled !== false && a.inDock).length;
+    if (target && !target.inDock && currentPinnedCount >= MAX_DOCK_APPS) {
+      showTvToast(`Max ${MAX_DOCK_APPS} apps allowed in Bottom Dock. Unpin an app first.`);
+      return;
+    }
     setApps(prev =>
       prev.map(app => {
         if (app.id === appId) {
@@ -518,10 +526,13 @@ export default function App() {
   const handleAddCustomApp = (newApp: AppShortcut) => {
     soundFx.playSelect();
     setApps(prev => {
+      const currentPinnedCount = prev.filter(a => a.isInstalled !== false && a.inDock).length;
+      const canPin = newApp.inDock && currentPinnedCount < MAX_DOCK_APPS;
       const maxOrder = Math.max(0, ...prev.filter(a => a.inDock).map(a => a.dockOrder));
       const prepared: AppShortcut = {
         ...newApp,
-        dockOrder: newApp.inDock ? maxOrder + 1 : 99,
+        inDock: canPin,
+        dockOrder: canPin ? maxOrder + 1 : 99,
       };
       return [...prev, prepared];
     });
@@ -560,24 +571,13 @@ export default function App() {
           </div>
         )}
 
-        {/* Top-Right Icons (Source | Wi-Fi | Settings) & Left Hero Clock + Date */}
+        {/* Top-Right Icons (Wi-Fi | Settings) & Left Hero Clock + Date */}
         <Header
           clockFormat={settings.clockFormat}
           showDate={settings.showDate}
           dateFormat={settings.dateFormat}
           focusedZone={navState.zone}
           headerIndex={navState.headerIndex}
-          activeSourceLabel={
-            settings.defaultSetopboxPort === 'av'
-              ? 'AV Input'
-              : settings.defaultSetopboxPort === 'source_menu'
-              ? 'TV Source'
-              : settings.defaultSetopboxPort.toUpperCase().replace('HDMI', 'HDMI ')
-          }
-          onSelectSource={() => {
-            soundFx.playSelect();
-            setActiveModal('source');
-          }}
           onSelectWifi={() => {
             soundFx.playSelect();
             if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
@@ -643,10 +643,6 @@ export default function App() {
             onToggleDockPin={handleToggleDockPin}
             onAddCustomApp={handleAddCustomApp}
             onRefreshInstalledApps={syncInstalledAndroidApps}
-            onOpenTvSource={() => {
-              soundFx.playSelect();
-              setActiveModal('source');
-            }}
           />
         )}
 

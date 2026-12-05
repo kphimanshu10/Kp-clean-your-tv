@@ -1,19 +1,19 @@
 {
   "appName": "KP TV – Smart TV Launcher",
   "packageName": "com.kptv.launcher",
-  "versionName": "3.3.0",
-  "versionCode": 13,
+  "versionName": "3.5.0",
+  "versionCode": 16,
   "releaseDate": "2026-12-05",
   "downloadUrl": "/kp-tv-launcher-debug.apk",
-  "fileSizeBytes": 845658,
-  "downloadSizeBytes": 845658,
-  "sha256": "a2689f52a83d91f7607fd6d458cb1f956cec53fe158e8252814e842e670e31a7",
+  "fileSizeBytes": 849753,
+  "downloadSizeBytes": 849753,
+  "sha256": "277be5b9515761e2b3cd982566d48b1da30686979ca43e78d62bbfc7af9b1048",
   "minAndroidSdk": 19,
   "targetAndroidSdk": 28,
   "releaseNotes": [
-    "Removed Link Player & Separate HDMI 1 / AV Buttons from App Drawer: Replaced with a unified 'Source' option to select TV input source.",
-    "Added TV Input Source Selector Modal ('Source' in App Drawer & Top-Right Header): Select HDMI 1, HDMI 2, HDMI 3, AV / RCA Input, ATV / Cable TV, DTV / Antenna, or System TV Source Menu.",
-    "Only Installed Apps Visible: Strictly displays ONLY real installed apps discovered on your TV in both the bottom dock bar and the app drawer.",
-    "Pre-built & v1+v2+v3 signed APK (845,658 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
+    "Max 8 Apps in Bottom Dock Bar: Pin up to 8 installed apps in the bottom dock bar with responsive sizing so all 8 fit cleanly.",
+    "100% Offline Pinned Dock Apps: Pinned apps (labels, packages, and cached icons) are persisted in device-protected offline storage and queried with Direct-Boot flags so they always appear immediately without internet.",
+    "Clean Header & App Drawer: Removed Source, Link Player, Setopbox HDMI 1, and AV Input buttons from both the top-right header and App Drawer header.",
+    "Pre-built & v1+v2+v3 signed APK (849,753 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
   ]
 }

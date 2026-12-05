@@ -298,10 +298,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
         }}
       >
-        {/* Left Section: Only Installed Pinned Apps (No Home Button) */}
-        <div className="flex-1 flex items-center justify-around pr-4">
-          {dockApps.map((app, idx) => {
+        {/* Left Section: Only Installed Pinned Apps (Max 8 Apps, No Home Button) */}
+        <div className="flex-1 flex items-center justify-around pr-3 overflow-x-auto no-scrollbar">
+          {dockApps.slice(0, 8).map((app, idx) => {
             const isAppFocused = (!isFocusedZone && idx === 0) || (isFocusedZone && focusedIndex === idx);
+            const itemWidthClass =
+              dockApps.length >= 8
+                ? 'min-w-[96px] px-1.5'
+                : dockApps.length === 7
+                ? 'min-w-[106px] px-2'
+                : dockApps.length === 6
+                ? 'min-w-[116px] px-2.5'
+                : 'min-w-[132px] px-3';
 
             return (
               <button
@@ -309,14 +317,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 onClick={() => onLaunchApp(app)}
                 aria-label={`Launch ${app.name}`}
-                className={`min-w-[132px] h-[108px] px-3 rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
+                className={`${itemWidthClass} h-[108px] rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
                   isAppFocused ? 'scale-[1.04] z-10' : 'hover:scale-105'
                 }`}
                 style={isAppFocused ? GOLDEN_FOCUS_STYLE : undefined}
               >
                 {renderDefaultAppIcon(app, 'dock')}
                 <span
-                  className={`text-[16px] font-bold tracking-tight mt-2 leading-none whitespace-nowrap ${
+                  className={`${
+                    dockApps.length >= 7 ? 'text-[14px]' : 'text-[16px]'
+                  } font-bold tracking-tight mt-2 leading-none whitespace-nowrap max-w-[96px] truncate ${
                     isAppFocused ? 'text-[#facc15]' : 'text-white'
                   }`}
                   style={{ textShadow: '0 2px 6px rgba(0,0,0,0.75)' }}

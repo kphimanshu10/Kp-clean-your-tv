@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -23,9 +24,10 @@ import java.io.ByteArrayOutputStream
 
 /**
  * Discovers STRICTLY real installed launchable applications on Iconic TV / Android 9 Cloud TV OS.
- * - Zero extra or uninstalled apps are ever injected into the launcher or dock bar.
- * - Uses a fast in-memory singleton cache (< 5ms cold query, 0ms warm cache hit) to minimize
- *   launcher opening and TV reboot time on 512MB RAM devices.
+ * - Zero internet required: Pinned dock apps (names, package names, and icons) are persisted locally
+ *   in Device-Protected SharedPreferences and queried with Direct-Boot flags so the Bottom Dock Bar
+ *   always displays pinned apps immediately on offline TV boot.
+ * - Supports up to MAX_DOCK_APPS = 8 pinned apps in the bottom dock bar.
  */
 class InstalledAppsRepository(private val context: Context) {
 
@@ -39,13 +41,18 @@ class InstalledAppsRepository(private val context: Context) {
     }
 
     companion object {
+        const val MAX_DOCK_APPS = 8
+        // PackageManager.MATCH_DIRECT_BOOT_AWARE (0x00080000) | MATCH_DIRECT_BOOT_UNAWARE (0x00040000)
+        private const val DIRECT_BOOT_MATCH_FLAGS = 0x00080000 or 0x00040000
+
         val PREFERRED_DOCK_PACKAGES = listOf(
             listOf(
                 "com.google.android.youtube.tv",
                 "com.google.android.youtube",
                 "com.smarttube.tv",
                 "com.liskovsoft.smarttubetv.beta",
-                "com.liskovsoft.smarttubetv"
+                "com.liskovsoft.smarttubetv",
+                "app.morphe.android.youtube"
             ),
             listOf("com.netmirror.app", "com.netmirror.tv", "com.netmirror"),
             listOf("in.startv.hotstar.dplus", "in.startv.hotstar", "com.hotstar.tv"),
@@ -67,7 +74,8 @@ class InstalledAppsRepository(private val context: Context) {
 
     /**
      * Returns strictly ONLY real installed launchable apps on the TV.
-     * Uses fast PackageManager intent resolution and an in-memory cache so opening/resuming takes 0ms.
+     * Uses Direct-Boot aware PackageManager flags + offline pinned app snapshot so pinned apps
+     * always appear immediately without internet or after a cold TV reboot.
      */
     fun getAllInstalledApps(forceRefresh: Boolean = false): List<AppEntry> {
         val pm = context.packageManager
@@ -84,20 +92,23 @@ class InstalledAppsRepository(private val context: Context) {
 
         val totalResolvedCount = leanbackResolved.size + standardResolved.size
         val existingCache = cachedInstalledApps
-        if (!forceRefresh && existingCache != null && totalResolvedCount == lastKnownPackageCount) {
+        if (!forceRefresh && existingCache != null && totalResolvedCount == lastKnownPackageCount && existingCache.isNotEmpty()) {
             return existingCache
         }
 
         val selfPkg = context.packageName
         val discovered = linkedMapOf<String, AppEntry>()
         val orderedPinnedList = getSavedPinnedOrder()
+        val offlineSnapshotMap = getOfflinePinnedSnapshotMap()
 
         for (info in (leanbackResolved + standardResolved)) {
             val activityInfo = info.activityInfo ?: continue
             val pkg = activityInfo.packageName ?: continue
             if (pkg == selfPkg || discovered.containsKey(pkg)) continue
 
-            val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+            val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: offlineSnapshotMap[pkg]?.optString("label")?.takeIf { it.isNotEmpty() }
+                ?: pkg
             val icon = loadBestAppDrawable(pm, pkg, label, info)
 
             val priority = getPreferredDockPriority(pkg, label)
@@ -123,13 +134,94 @@ class InstalledAppsRepository(private val context: Context) {
             )
         }
 
-        val sortedList = discovered.values.sortedWith(
-            compareBy<AppEntry> { it.dockPriority }.thenBy { it.label.lowercase() }
+        // Ensure every user-pinned app is present even during early offline boot before external packages finish mounting
+        if (orderedPinnedList != null) {
+            orderedPinnedList.forEachIndexed { idx, pinnedPkg ->
+                if (pinnedPkg != selfPkg && !discovered.containsKey(pinnedPkg)) {
+                    val fallbackEntry = loadPinnedAppOfflineFallback(pm, pinnedPkg, idx, offlineSnapshotMap[pinnedPkg])
+                    if (fallbackEntry != null) {
+                        discovered[pinnedPkg] = fallbackEntry
+                    }
+                }
+            }
+        }
+
+        var sortedList = discovered.values.sortedWith(
+            compareBy<AppEntry> { if (it.isPinnedToDock) 0 else 1 }
+                .thenBy { it.dockPriority }
+                .thenBy { it.label.lowercase() }
         )
+
+        // If no saved pin order exists yet and we discovered apps, initialize top 4 as pinned and persist offline snapshot
+        if (orderedPinnedList == null && sortedList.isNotEmpty()) {
+            val initialDock = sortedList.take(4.coerceAtMost(MAX_DOCK_APPS))
+            val initialPkgs = initialDock.map { it.packageName }
+            sortedList = sortedList.mapIndexed { index, entry ->
+                if (initialPkgs.contains(entry.packageName)) {
+                    entry.copy(isPinnedToDock = true, dockPriority = initialPkgs.indexOf(entry.packageName))
+                } else {
+                    entry.copy(isPinnedToDock = false, dockPriority = 100 + index)
+                }
+            }
+            savePinnedOrder(initialPkgs)
+            saveOfflinePinnedSnapshot(sortedList.filter { it.isPinnedToDock })
+        }
 
         cachedInstalledApps = sortedList
         lastKnownPackageCount = totalResolvedCount
         return sortedList
+    }
+
+    private fun loadPinnedAppOfflineFallback(
+        pm: PackageManager,
+        pkg: String,
+        orderIndex: Int,
+        cachedJson: JSONObject?
+    ): AppEntry? {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) DIRECT_BOOT_MATCH_FLAGS else 0
+        try {
+            val appInfo = pm.getApplicationInfo(pkg, flags)
+            val label = pm.getApplicationLabel(appInfo)?.toString()?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: cachedJson?.optString("label")?.takeIf { it.isNotEmpty() }
+                ?: pkg
+            val icon = try {
+                pm.getApplicationIcon(appInfo)
+            } catch (_: Exception) {
+                decodeOfflineCachedIcon(cachedJson?.optString("iconBase64"))
+                    ?: createBrandBadgeDrawable(
+                        label.take(2).uppercase().ifEmpty { "TV" },
+                        Color.parseColor("#0284C7"),
+                        Color.parseColor("#1E293B")
+                    )
+            }
+            return AppEntry(
+                label = label,
+                packageName = pkg,
+                activityName = cachedJson?.optString("activityName")?.takeIf { it.isNotEmpty() },
+                icon = icon,
+                isPinnedToDock = true,
+                dockPriority = orderIndex
+            )
+        } catch (_: Exception) {
+            if (cachedJson != null) {
+                val label = cachedJson.optString("label").ifEmpty { pkg }
+                val icon = decodeOfflineCachedIcon(cachedJson.optString("iconBase64"))
+                    ?: createBrandBadgeDrawable(
+                        label.take(2).uppercase().ifEmpty { "TV" },
+                        Color.parseColor("#0284C7"),
+                        Color.parseColor("#1E293B")
+                    )
+                return AppEntry(
+                    label = label,
+                    packageName = pkg,
+                    activityName = cachedJson.optString("activityName").takeIf { it.isNotEmpty() },
+                    icon = icon,
+                    isPinnedToDock = true,
+                    dockPriority = orderIndex
+                )
+            }
+            return null
+        }
     }
 
     fun createBrandBadgeDrawable(badgeText: String, startColor: Int, endColor: Int): Drawable {
@@ -188,6 +280,10 @@ class InstalledAppsRepository(private val context: Context) {
             return pm.getApplicationIcon(pkg)
         } catch (_: Exception) {
         }
+        val cachedSnapshot = getOfflinePinnedSnapshotMap()[pkg]
+        val cachedIcon = decodeOfflineCachedIcon(cachedSnapshot?.optString("iconBase64"))
+        if (cachedIcon != null) return cachedIcon
+
         val initials = label.trim().take(2).uppercase().ifEmpty { "TV" }
         return createBrandBadgeDrawable(
             initials,
@@ -220,28 +316,43 @@ class InstalledAppsRepository(private val context: Context) {
             obj.put("label", app.label)
             obj.put("packageName", app.packageName)
             obj.put("activityName", app.activityName ?: "")
-            val iconUrl = drawableToDataUrl(app.icon) ?: "https://kptv.local/app-icon/${app.packageName}.png"
+            val iconUrl = drawableToDataUrl(app.icon) ?: ""
             obj.put("iconDataUrl", iconUrl)
             arr.put(obj)
         }
         return arr.toString()
     }
 
-    private fun drawableToDataUrl(drawable: Drawable?): String? {
+    private fun drawableToBase64Png(drawable: Drawable?): String? {
         if (drawable == null) return null
         return try {
-            val size = 96
+            val size = 84
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, size, size)
             drawable.draw(canvas)
             val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
-            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-            "data:image/png;base64,$b64"
+            bitmap.compress(Bitmap.CompressFormat.PNG, 88, out)
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun decodeOfflineCachedIcon(base64Str: String?): Drawable? {
+        if (base64Str.isNullOrBlank()) return null
+        return try {
+            val bytes = Base64.decode(base64Str, Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            BitmapDrawable(context.resources, bmp)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun drawableToDataUrl(drawable: Drawable?): String? {
+        val b64 = drawableToBase64Png(drawable) ?: return null
+        return "data:image/png;base64,$b64"
     }
 
     fun launchByPackageOrAlias(packageNameOrAlias: String): Boolean {
@@ -292,42 +403,95 @@ class InstalledAppsRepository(private val context: Context) {
     }
 
     /**
-     * Returns strictly ONLY installed apps for the bottom dock bar (up to 4 pinned/top installed apps).
+     * Returns strictly ONLY installed/pinned apps for the bottom dock bar (up to MAX_DOCK_APPS = 8).
+     * Works 100% offline without internet by reading from local PackageManager & device-protected offline cache.
      */
     fun getDockApps(): List<AppEntry> {
         val all = getAllInstalledApps()
+        val savedOrder = getSavedPinnedOrder()
         val pinned = all.filter { it.isPinnedToDock }
             .sortedWith(compareBy<AppEntry> { it.dockPriority }.thenBy { it.label.lowercase() })
 
-        if (pinned.size >= 4) {
-            return pinned.take(4)
+        if (savedOrder != null) {
+            val result = pinned.take(MAX_DOCK_APPS)
+            if (result.isNotEmpty()) {
+                return result
+            }
         }
 
-        val remaining = all.filter { !it.isPinnedToDock }
-        return (pinned + remaining).take(4)
+        if (pinned.isNotEmpty()) {
+            return pinned.take(MAX_DOCK_APPS)
+        }
+
+        return all.take(4.coerceAtMost(MAX_DOCK_APPS))
     }
 
     fun toggleDockPin(packageName: String): Boolean {
-        val currentDock = getDockApps().map { it.packageName }.toMutableList()
+        val currentDockEntries = getDockApps().toMutableList()
+        val currentDock = currentDockEntries.map { it.packageName }.toMutableList()
         val nowPinned = if (currentDock.contains(packageName)) {
             currentDock.remove(packageName)
             false
         } else {
-            currentDock.add(0, packageName)
+            if (currentDock.size >= MAX_DOCK_APPS) {
+                return false
+            }
+            currentDock.add(packageName)
             true
         }
-        savePinnedOrder(currentDock.take(4))
+        val finalOrder = currentDock.take(MAX_DOCK_APPS)
+        savePinnedOrder(finalOrder)
         invalidateCache()
+        val updatedAll = getAllInstalledApps(forceRefresh = true)
+        saveOfflinePinnedSnapshot(updatedAll.filter { it.isPinnedToDock }.take(MAX_DOCK_APPS))
         return nowPinned
     }
 
     private fun getSavedPinnedOrder(): List<String>? {
         val raw = prefs.getString("pinned_order_csv", null) ?: return null
-        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val list = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        return if (list.isEmpty()) null else list
     }
 
     private fun savePinnedOrder(packages: List<String>) {
-        prefs.edit().putString("pinned_order_csv", packages.joinToString(",")).apply()
+        prefs.edit().putString("pinned_order_csv", packages.joinToString(",")).commit()
+    }
+
+    private fun saveOfflinePinnedSnapshot(pinnedEntries: List<AppEntry>) {
+        try {
+            val arr = JSONArray()
+            for (entry in pinnedEntries) {
+                val obj = JSONObject()
+                obj.put("packageName", entry.packageName)
+                obj.put("label", entry.label)
+                obj.put("activityName", entry.activityName ?: "")
+                val b64 = drawableToBase64Png(entry.icon)
+                if (!b64.isNullOrEmpty()) {
+                    obj.put("iconBase64", b64)
+                }
+                arr.put(obj)
+            }
+            prefs.edit().putString("pinned_offline_snapshot_json", arr.toString()).commit()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun getOfflinePinnedSnapshotMap(): Map<String, JSONObject> {
+        val raw = prefs.getString("pinned_offline_snapshot_json", null) ?: return emptyMap()
+        return try {
+            val arr = JSONArray(raw)
+            val map = mutableMapOf<String, JSONObject>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val pkg = obj.optString("packageName")
+                if (pkg.isNotEmpty()) {
+                    map[pkg] = obj
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     fun launchApp(entry: AppEntry): Boolean {
@@ -365,10 +529,16 @@ class InstalledAppsRepository(private val context: Context) {
     }
 
     private fun queryIntentSafe(pm: PackageManager, intent: Intent): List<ResolveInfo> {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) DIRECT_BOOT_MATCH_FLAGS else 0
         return try {
-            pm.queryIntentActivities(intent, 0)
+            val res = pm.queryIntentActivities(intent, flags)
+            if (res.isNotEmpty()) res else pm.queryIntentActivities(intent, 0)
         } catch (_: Exception) {
-            emptyList()
+            try {
+                pm.queryIntentActivities(intent, 0)
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
     }
 }

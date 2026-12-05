@@ -279,7 +279,7 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
               {showAddForm ? 'Add App to Dock' : 'All Apps'}
             </h2>
             <span className="text-xs text-slate-400 font-semibold">
-              · {filtered.length} apps
+              · {filtered.length} apps ({installedApps.filter(a => a.inDock).length}/8 in Dock)
             </span>
           </div>
 
@@ -297,18 +297,6 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2">
-            {onOpenTvSource && (
-              <button
-                type="button"
-                onClick={onOpenTvSource}
-                className="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-600 focus:ring-2 focus:ring-amber-400 text-white text-xs font-extrabold flex items-center space-x-1.5 transition-colors cursor-pointer"
-                title="Select TV Input Source"
-              >
-                <Tv className="w-3.5 h-3.5" />
-                <span>Source</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setShowAddForm(prev => !prev)}

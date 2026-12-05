@@ -369,60 +369,6 @@ class NativeTvLauncherView(
             }
         }
 
-        // 0. TV Input Source Button -> Opens TV Source Selection Modal (HDMI 1, HDMI 2, HDMI 3, AV, ATV, DTV, System Source Menu)
-        val sourceBtn = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(7), dp(14), dp(7))
-        }
-        val sourceIv = ImageView(context).apply {
-            setImageDrawable(createTvSourceDrawable())
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
-                rightMargin = dp(8)
-            }
-        }
-        val sourceTextCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        val sourceTitleTv = TextView(context).apply {
-            text = "Source"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(4f, 0f, 2f, Color.argb(160, 0, 0, 0))
-        }
-        sourceSubLabel = TextView(context).apply {
-            text = SetopboxHelper.formatSourceLabel(activeSetopboxPort)
-            setTextColor(Color.parseColor("#E9D5FF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-        }
-        sourceTextCol.addView(sourceTitleTv)
-        sourceTextCol.addView(sourceSubLabel)
-        sourceBtn.addView(sourceIv)
-        sourceBtn.addView(sourceTextCol)
-
-        attachDpadFocusStyle(
-            sourceBtn,
-            makeRoundedBg(Color.argb(85, 0, 0, 0), Color.argb(95, 255, 255, 255), 1, 16),
-            makeGoldenFocusBg(16),
-            1.06f
-        )
-        sourceBtn.setOnClickListener {
-            showTvSourceModal(returnToAppDrawer = false)
-        }
-        topBar.addView(sourceBtn)
-
-        // Vertical White Divider 0
-        val sourceDivider = View(context).apply {
-            setBackgroundColor(Color.argb(220, 255, 255, 255))
-            layoutParams = LinearLayout.LayoutParams(dp(2), dp(28)).apply {
-                leftMargin = dp(12)
-                rightMargin = dp(12)
-            }
-        }
-        topBar.addView(sourceDivider)
-
         // 1. Wi-Fi / Network Button -> Opens Direct Device Network Settings & shows Connected vs No Network with distinct icons
         val wifiBtn = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -695,32 +641,41 @@ class NativeTvLauncherView(
         if (!::dockAppsContainer.isInitialized) return
         dockAppsContainer.removeAllViews()
         firstDockItemView = null
-        val dockApps = appsRepo.getDockApps()
+        val dockApps = appsRepo.getDockApps().take(InstalledAppsRepository.MAX_DOCK_APPS)
+        val count = dockApps.size
+        val itemWidthDp = when {
+            count >= 8 -> 78
+            count == 7 -> 88
+            count == 6 -> 100
+            else -> 112
+        }
+        val iconWidthDp = if (count >= 7) 52 else 64
+        val labelSp = if (count >= 7) 11f else 12f
 
         for (app in dockApps) {
             val itemBox = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
-                    dp(116),
+                    dp(itemWidthDp),
                     LayoutParams.MATCH_PARENT
                 ).apply {
-                    leftMargin = dp(4)
-                    rightMargin = dp(4)
+                    leftMargin = dp(3)
+                    rightMargin = dp(3)
                 }
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setPadding(dp(4), dp(6), dp(4), dp(6))
             }
 
             val iconIv = ImageView(context).apply {
                 setImageDrawable(app.icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                layoutParams = LinearLayout.LayoutParams(dp(64), dp(46))
+                layoutParams = LinearLayout.LayoutParams(dp(iconWidthDp), dp(46))
             }
 
             val labelTv = TextView(context).apply {
                 text = app.label
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSp)
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -1123,9 +1078,10 @@ class NativeTvLauncherView(
         }
 
         val allApps = appsRepo.getAllInstalledApps()
+        val pinnedCount = appsRepo.getDockApps().size
         val titleTv = TextView(context).apply {
             text = if (pinManagerMode) {
-                "Add Installed App to Bottom Dock (${allApps.size} Installed Apps)"
+                "Add Installed App to Bottom Dock ($pinnedCount/${InstalledAppsRepository.MAX_DOCK_APPS} Pinned)"
             } else {
                 "Installed TV Applications (${allApps.size} Installed Apps)"
             }
@@ -1135,11 +1091,6 @@ class NativeTvLauncherView(
             layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
         topBar.addView(titleTv)
-
-        val sourceBtn = buildHeaderActionBtn("📺 Source", "#7E22CE") {
-            showTvSourceModal(returnToAppDrawer = true, pinManagerMode = pinManagerMode)
-        }
-        topBar.addView(sourceBtn)
 
         val defaultHomeBtn = buildHeaderActionBtn("★ Set Default Home", "#047857") {
             activity.requestSetDefaultHomeLauncher()
@@ -1256,6 +1207,37 @@ class NativeTvLauncherView(
 
             card.setOnClickListener {
                 if (pinManagerMode) {
+                    val wasPinned = app.isPinnedToDock
+                    if (!wasPinned && appsRepo.getDockApps().size >= InstalledAppsRepository.MAX_DOCK_APPS) {
+                        Toast.makeText(
+                            context,
+                            "Max ${InstalledAppsRepository.MAX_DOCK_APPS} apps allowed in Bottom Dock. Unpin an app first.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        val nowPinned = appsRepo.toggleDockPin(app.packageName)
+                        populateDockApps()
+                        Toast.makeText(
+                            context,
+                            if (nowPinned) "Pinned ${app.label} to Bottom Dock" else "Removed ${app.label} from Bottom Dock",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showAppDrawerModal(pinManagerMode = true)
+                    }
+                } else {
+                    closeOverlay()
+                    appsRepo.launchApp(app)
+                }
+            }
+            card.setOnLongClickListener {
+                val wasPinned = app.isPinnedToDock
+                if (!wasPinned && appsRepo.getDockApps().size >= InstalledAppsRepository.MAX_DOCK_APPS) {
+                    Toast.makeText(
+                        context,
+                        "Max ${InstalledAppsRepository.MAX_DOCK_APPS} apps allowed in Bottom Dock. Unpin an app first.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
                     val nowPinned = appsRepo.toggleDockPin(app.packageName)
                     populateDockApps()
                     Toast.makeText(
@@ -1263,21 +1245,8 @@ class NativeTvLauncherView(
                         if (nowPinned) "Pinned ${app.label} to Bottom Dock" else "Removed ${app.label} from Bottom Dock",
                         Toast.LENGTH_SHORT
                     ).show()
-                    showAppDrawerModal(pinManagerMode = true)
-                } else {
-                    closeOverlay()
-                    appsRepo.launchApp(app)
+                    showAppDrawerModal(pinManagerMode = pinManagerMode)
                 }
-            }
-            card.setOnLongClickListener {
-                val nowPinned = appsRepo.toggleDockPin(app.packageName)
-                populateDockApps()
-                Toast.makeText(
-                    context,
-                    if (nowPinned) "Pinned ${app.label} to Bottom Dock" else "Removed ${app.label} from Bottom Dock",
-                    Toast.LENGTH_SHORT
-                ).show()
-                showAppDrawerModal(pinManagerMode = pinManagerMode)
                 true
             }
 
