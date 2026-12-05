@@ -210,12 +210,12 @@ export const Header: React.FC<HeaderProps> = ({
         {/* 1-Click Direct Updated APK Download Pill (visible on Web Preview) */}
         {typeof window !== 'undefined' && !window.AndroidTvBridge?.isNativeAndroid?.() && (
           <a
-            href="/kp-tv-launcher-debug.apk?v=3.0.0-b10"
-            download="kp-tv-launcher-v3.0.0-debug.apk"
-            title="Download Updated KP TV Launcher APK v3.0.0 (Build 10) for Android 9 Iconic TV / Cloud TV OS"
+            href="/kp-tv-launcher-debug.apk?v=3.1.0-b11"
+            download="kp-tv-launcher-v3.1.0-debug.apk"
+            title="Download Updated KP TV Launcher APK v3.1.0 (Build 11) — 100% Native Engine for 512MB RAM Iconic TV Android 9"
             className="px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-extrabold shadow-[0_0_15px_rgba(16,185,129,0.5)] border border-emerald-300/40 flex items-center space-x-1.5 transition-all cursor-pointer"
           >
-            <span>Download APK (v3.0.0)</span>
+            <span>Download APK (v3.1.0)</span>
           </a>
         )}
 

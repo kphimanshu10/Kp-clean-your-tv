@@ -12,8 +12,8 @@ android {
         // minSdk 19 + targetSdk 28 (Android 9 Pie) ensures 100% installation & runtime support on Iconic TV & Cloud TV OS firmware
         minSdk = 19
         targetSdk = 28
-        versionCode = 10
-        versionName = "3.0.0"
+        versionCode = 11
+        versionName = "3.1.0"
     }
 
     signingConfigs {

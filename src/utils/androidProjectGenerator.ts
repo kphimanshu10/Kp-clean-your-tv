@@ -96,8 +96,8 @@ android {
         // with Iconic TV Android 9 Cloud TV firmware TV OS & AOSP package installers
         minSdk = 19
         targetSdk = 28
-        versionCode = 10
-        versionName = "3.0.0"
+        versionCode = 11
+        versionName = "3.1.0"
     }
 
     signingConfigs {
