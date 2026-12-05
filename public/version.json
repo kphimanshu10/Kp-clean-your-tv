@@ -5,15 +5,15 @@
   "versionCode": 13,
   "releaseDate": "2026-12-05",
   "downloadUrl": "/kp-tv-launcher-debug.apk",
-  "fileSizeBytes": 837467,
-  "downloadSizeBytes": 837467,
-  "sha256": "168af74c4fdbd167fb4ba78fed9e0e35a38a1b35f907c4fe92a14dffed5e303d",
+  "fileSizeBytes": 845658,
+  "downloadSizeBytes": 845658,
+  "sha256": "a2689f52a83d91f7607fd6d458cb1f956cec53fe158e8252814e842e670e31a7",
   "minAndroidSdk": 19,
   "targetAndroidSdk": 28,
   "releaseNotes": [
-    "Only Installed Apps Visible: Strictly displays ONLY real installed apps discovered on your TV in both the bottom dock bar and the app drawer (zero uninstalled or extra synthetic apps).",
-    "Home Button Removed from Dock Bar: Unified bottom dock bar now contains only your pinned installed apps, More, and Add App.",
-    "Ultra-Fast Opening & Reboot Launch (< 15ms): Enabled Direct Boot (android:directBootAware=\"true\") with priority 1000 HOME intent filter, cached RGB_565 wallpaper decoding, singleton package cache, and deferred background server startup.",
-    "Pre-built & v1+v2+v3 signed APK (0.80 MB / 837,467 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
+    "Removed Link Player & Separate HDMI 1 / AV Buttons from App Drawer: Replaced with a unified 'Source' option to select TV input source.",
+    "Added TV Input Source Selector Modal ('Source' in App Drawer & Top-Right Header): Select HDMI 1, HDMI 2, HDMI 3, AV / RCA Input, ATV / Cable TV, DTV / Antenna, or System TV Source Menu.",
+    "Only Installed Apps Visible: Strictly displays ONLY real installed apps discovered on your TV in both the bottom dock bar and the app drawer.",
+    "Pre-built & v1+v2+v3 signed APK (845,658 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
   ]
 }

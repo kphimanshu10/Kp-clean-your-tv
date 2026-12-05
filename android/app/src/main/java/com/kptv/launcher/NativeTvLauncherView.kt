@@ -84,6 +84,7 @@ class NativeTvLauncherView(
     private lateinit var clockTimeText: TextView
     private lateinit var clockAmPmText: TextView
     private lateinit var clockDateText: TextView
+    private lateinit var sourceSubLabel: TextView
     private lateinit var wifiIconView: ImageView
     private lateinit var wifiStatusLabel: TextView
     private lateinit var wifiSubLabel: TextView
@@ -367,6 +368,60 @@ class NativeTvLauncherView(
                 rightMargin = dp(32)
             }
         }
+
+        // 0. TV Input Source Button -> Opens TV Source Selection Modal (HDMI 1, HDMI 2, HDMI 3, AV, ATV, DTV, System Source Menu)
+        val sourceBtn = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(7), dp(14), dp(7))
+        }
+        val sourceIv = ImageView(context).apply {
+            setImageDrawable(createTvSourceDrawable())
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
+                rightMargin = dp(8)
+            }
+        }
+        val sourceTextCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val sourceTitleTv = TextView(context).apply {
+            text = "Source"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(4f, 0f, 2f, Color.argb(160, 0, 0, 0))
+        }
+        sourceSubLabel = TextView(context).apply {
+            text = SetopboxHelper.formatSourceLabel(activeSetopboxPort)
+            setTextColor(Color.parseColor("#E9D5FF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+        }
+        sourceTextCol.addView(sourceTitleTv)
+        sourceTextCol.addView(sourceSubLabel)
+        sourceBtn.addView(sourceIv)
+        sourceBtn.addView(sourceTextCol)
+
+        attachDpadFocusStyle(
+            sourceBtn,
+            makeRoundedBg(Color.argb(85, 0, 0, 0), Color.argb(95, 255, 255, 255), 1, 16),
+            makeGoldenFocusBg(16),
+            1.06f
+        )
+        sourceBtn.setOnClickListener {
+            showTvSourceModal(returnToAppDrawer = false)
+        }
+        topBar.addView(sourceBtn)
+
+        // Vertical White Divider 0
+        val sourceDivider = View(context).apply {
+            setBackgroundColor(Color.argb(220, 255, 255, 255))
+            layoutParams = LinearLayout.LayoutParams(dp(2), dp(28)).apply {
+                leftMargin = dp(12)
+                rightMargin = dp(12)
+            }
+        }
+        topBar.addView(sourceDivider)
 
         // 1. Wi-Fi / Network Button -> Opens Direct Device Network Settings & shows Connected vs No Network with distinct icons
         val wifiBtn = LinearLayout(context).apply {
@@ -843,6 +898,34 @@ class NativeTvLauncherView(
         return BitmapDrawable(context.resources, bmp)
     }
 
+    private fun createTvSourceDrawable(): Drawable {
+        val size = 72
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+
+        val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 5.5f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.WHITE
+        }
+        canvas.drawRoundRect(RectF(10f, 14f, 62f, 50f), 8f, 8f, screenPaint)
+        canvas.drawLine(24f, 58f, 48f, 58f, screenPaint)
+        canvas.drawLine(36f, 50f, 36f, 58f, screenPaint)
+
+        val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 5.5f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.parseColor("#E879F9")
+        }
+        canvas.drawLine(20f, 32f, 40f, 32f, arrowPaint)
+        canvas.drawLine(33f, 25f, 41f, 32f, arrowPaint)
+        canvas.drawLine(33f, 39f, 41f, 32f, arrowPaint)
+
+        return BitmapDrawable(context.resources, bmp)
+    }
+
     private fun createSettingsGearDrawable(): Drawable {
         val size = 72
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -963,14 +1046,18 @@ class NativeTvLauncherView(
     }
 
     private fun triggerSetopboxSwitch(port: String) {
-        val label = if (port == "av") "AV / RCA" else port.uppercase()
+        activeSetopboxPort = port
+        val label = SetopboxHelper.formatSourceLabel(port)
+        if (::sourceSubLabel.isInitialized) {
+            sourceSubLabel.text = label
+        }
         val switched = SetopboxHelper.attemptDirectInputSwitch(context, port)
         if (switched) {
-            Toast.makeText(context, "Switching TV Input to $label...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Switching TV Source to $label...", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(
                 context,
-                "Selected $label as Setopbox Input. Opening TV Source...",
+                "Selected $label as TV Input Source. Opening TV Source...",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -1049,22 +1136,10 @@ class NativeTvLauncherView(
         }
         topBar.addView(titleTv)
 
-        val linkPlayerBtn = buildHeaderActionBtn("▶ Link Player", "#0284C7") {
-            showLinkPlayerModal()
+        val sourceBtn = buildHeaderActionBtn("📺 Source", "#7E22CE") {
+            showTvSourceModal(returnToAppDrawer = true, pinManagerMode = pinManagerMode)
         }
-        topBar.addView(linkPlayerBtn)
-
-        val hdmi1Btn = buildHeaderActionBtn("📺 Setopbox HDMI 1", "#7E22CE") {
-            activeSetopboxPort = "hdmi1"
-            triggerSetopboxSwitch("hdmi1")
-        }
-        topBar.addView(hdmi1Btn)
-
-        val avBtn = buildHeaderActionBtn("📺 AV Input", "#6D28D9") {
-            activeSetopboxPort = "av"
-            triggerSetopboxSwitch("av")
-        }
-        topBar.addView(avBtn)
+        topBar.addView(sourceBtn)
 
         val defaultHomeBtn = buildHeaderActionBtn("★ Set Default Home", "#047857") {
             activity.requestSetDefaultHomeLauncher()
@@ -1215,6 +1290,186 @@ class NativeTvLauncherView(
         overlayContainer.addView(modalBox)
 
         post { (firstAppCard ?: closeBtn).requestFocus() }
+    }
+
+    /**
+     * TV INPUT SOURCE SELECTOR MODAL
+     * Allows user to choose and switch TV source (HDMI 1, HDMI 2, HDMI 3, AV / RCA, ATV, DTV, or Native TV Source Menu).
+     */
+    fun showTvSourceModal(returnToAppDrawer: Boolean = false, pinManagerMode: Boolean = false) {
+        overlayContainer.removeAllViews()
+        overlayContainer.visibility = View.VISIBLE
+        overlayContainer.setBackgroundColor(Color.argb(238, 3, 7, 18))
+
+        val modalBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeRoundedBg(
+                Color.parseColor("#0F172A"),
+                Color.parseColor("#FACC15"),
+                2,
+                22
+            )
+            setPadding(dp(22), dp(18), dp(22), dp(18))
+            layoutParams = LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.MATCH_PARENT
+            ).apply {
+                setMargins(dp(44), dp(24), dp(44), dp(24))
+            }
+        }
+
+        val topBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
+        }
+
+        val titleTv = TextView(context).apply {
+            text = "Select TV Input Source"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        }
+        topBar.addView(titleTv)
+
+        if (returnToAppDrawer) {
+            val backAppsBtn = buildHeaderActionBtn("← Back to Apps", "#334155") {
+                showAppDrawerModal(pinManagerMode = pinManagerMode)
+            }
+            topBar.addView(backAppsBtn)
+        }
+
+        val closeBtn = buildHeaderActionBtn("✕ Close", "#DC2626") { closeOverlay() }
+        topBar.addView(closeBtn)
+        modalBox.addView(topBar)
+
+        val subtitleTv = TextView(context).apply {
+            text = "Choose a TV input source below and press OK on your remote to switch directly:"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            layoutParams = LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(14)
+            }
+        }
+        modalBox.addView(subtitleTv)
+
+        val scrollView = ScrollView(context).apply {
+            isSmoothScrollingEnabled = true
+            isVerticalScrollBarEnabled = true
+            layoutParams = LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        val gridColumnContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        }
+
+        val sources = SetopboxHelper.getAvailableTvSources(context)
+        val columns = 3
+        var currentRow: LinearLayout? = null
+        var focusedTargetView: View? = null
+        var firstSourceView: View? = null
+
+        sources.forEachIndexed { idx, src ->
+            if (idx % columns == 0) {
+                currentRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    weightSum = columns.toFloat()
+                    layoutParams = LinearLayout.LayoutParams(
+                        LayoutParams.MATCH_PARENT,
+                        LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        bottomMargin = dp(12)
+                    }
+                }
+                gridColumnContainer.addView(currentRow)
+            }
+
+            val isSelected = activeSetopboxPort.equals(src.id, ignoreCase = true)
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                layoutParams = LinearLayout.LayoutParams(0, dp(96), 1f).apply {
+                    rightMargin = if (idx % columns < columns - 1) dp(12) else 0
+                }
+            }
+
+            val headerRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val nameTv = TextView(context).apply {
+                text = "📺 ${src.title}"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            }
+            headerRow.addView(nameTv)
+
+            if (isSelected) {
+                val activeBadge = TextView(context).apply {
+                    text = "★ Active"
+                    setTextColor(Color.parseColor("#FACC15"))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                headerRow.addView(activeBadge)
+            }
+
+            val subTv = TextView(context).apply {
+                text = src.subtitle
+                setTextColor(Color.parseColor("#94A3B8"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, 0)
+            }
+
+            card.addView(headerRow)
+            card.addView(subTv)
+
+            val normalStrokeColor = if (isSelected) Color.parseColor("#A855F7") else Color.parseColor("#334155")
+            val normalFillColor = if (isSelected) Color.parseColor("#2E1065") else Color.parseColor("#162238")
+
+            attachDpadFocusStyle(
+                card,
+                makeRoundedBg(normalFillColor, normalStrokeColor, if (isSelected) 2 else 1, 16),
+                makeGoldenFocusBg(16),
+                1.04f
+            )
+
+            card.setOnClickListener {
+                closeOverlay()
+                triggerSetopboxSwitch(src.id)
+            }
+
+            if (firstSourceView == null) firstSourceView = card
+            if (isSelected) focusedTargetView = card
+            currentRow?.addView(card)
+        }
+
+        scrollView.addView(gridColumnContainer)
+        modalBox.addView(scrollView)
+        overlayContainer.addView(modalBox)
+
+        post { (focusedTargetView ?: firstSourceView ?: closeBtn).requestFocus() }
     }
 
     /**

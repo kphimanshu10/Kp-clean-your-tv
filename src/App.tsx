@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
 import { BottomDock } from './components/BottomDock';
 import { AppDrawerModal } from './components/Modals/AppDrawerModal';
+import { SetopboxModal } from './components/Modals/SetopboxModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
 import { WifiModal } from './components/Modals/WifiModal';
 import { WallpaperModal } from './components/Modals/WallpaperModal';
@@ -200,7 +201,7 @@ export default function App() {
 
   // Active Modals
   const [activeModal, setActiveModal] = useState<
-    'none' | 'apps' | 'add-app' | 'settings' | 'wifi' | 'wallpaper'
+    'none' | 'apps' | 'add-app' | 'source' | 'settings' | 'wifi' | 'wallpaper'
   >('none');
 
   // Sync Audio Settings
@@ -344,7 +345,7 @@ export default function App() {
           if (next.zone === 'dock') {
             next.dockIndex = Math.min(totalDockButtons - 1, next.dockIndex + 1);
           } else {
-            next.headerIndex = Math.min(1, next.headerIndex + 1);
+            next.headerIndex = Math.min(2, next.headerIndex + 1);
           }
         }
         return next;
@@ -378,6 +379,8 @@ export default function App() {
       }
     } else if (navState.zone === 'header') {
       if (navState.headerIndex === 0) {
+        setActiveModal('source');
+      } else if (navState.headerIndex === 1) {
         if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
           const opened = window.AndroidTvBridge.openWifiSettings();
           if (opened) {
@@ -557,13 +560,24 @@ export default function App() {
           </div>
         )}
 
-        {/* Top-Right Icons (Wi-Fi | Settings) & Left Hero Clock + Date */}
+        {/* Top-Right Icons (Source | Wi-Fi | Settings) & Left Hero Clock + Date */}
         <Header
           clockFormat={settings.clockFormat}
           showDate={settings.showDate}
           dateFormat={settings.dateFormat}
           focusedZone={navState.zone}
           headerIndex={navState.headerIndex}
+          activeSourceLabel={
+            settings.defaultSetopboxPort === 'av'
+              ? 'AV Input'
+              : settings.defaultSetopboxPort === 'source_menu'
+              ? 'TV Source'
+              : settings.defaultSetopboxPort.toUpperCase().replace('HDMI', 'HDMI ')
+          }
+          onSelectSource={() => {
+            soundFx.playSelect();
+            setActiveModal('source');
+          }}
           onSelectWifi={() => {
             soundFx.playSelect();
             if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
@@ -629,6 +643,21 @@ export default function App() {
             onToggleDockPin={handleToggleDockPin}
             onAddCustomApp={handleAddCustomApp}
             onRefreshInstalledApps={syncInstalledAndroidApps}
+            onOpenTvSource={() => {
+              soundFx.playSelect();
+              setActiveModal('source');
+            }}
+          />
+        )}
+
+        {activeModal === 'source' && (
+          <SetopboxModal
+            defaultPort={settings.defaultSetopboxPort}
+            onSaveDefaultPort={port => {
+              setSettings(s => ({ ...s, defaultSetopboxPort: port }));
+              showTvToast(`Switching TV Input Source to ${port.toUpperCase()}...`);
+            }}
+            onClose={() => setActiveModal('none')}
           />
         )}
 

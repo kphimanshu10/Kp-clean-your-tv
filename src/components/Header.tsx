@@ -4,6 +4,7 @@ import {
   WifiOff,
   WifiLow,
   Network,
+  Tv,
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { formatTvClock, formatTvDate } from '../utils/launcherLogic';
@@ -16,6 +17,8 @@ interface HeaderProps {
   dateFormat?: 'short' | 'full' | 'numeric';
   focusedZone: string;
   headerIndex: number;
+  activeSourceLabel?: string;
+  onSelectSource?: () => void;
   onSelectWifi: () => void;
   onSelectSettings: () => void;
 }
@@ -26,6 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
   dateFormat = 'short',
   focusedZone,
   headerIndex,
+  activeSourceLabel = 'HDMI 1',
+  onSelectSource,
   onSelectWifi,
   onSelectSettings,
 }) => {
@@ -110,8 +115,9 @@ export const Header: React.FC<HeaderProps> = ({
       ? currentTime.toLocaleDateString('en-GB')
       : formatTvDate(currentTime);
 
-  const isWifiFocused = focusedZone === 'header' && headerIndex === 0;
-  const isSettingsFocused = focusedZone === 'header' && headerIndex === 1;
+  const isSourceFocused = focusedZone === 'header' && headerIndex === 0;
+  const isWifiFocused = focusedZone === 'header' && headerIndex === 1;
+  const isSettingsFocused = focusedZone === 'header' && headerIndex === 2;
   const isConnected = networkState !== 'no-network';
 
   const renderNetworkIcon = () => {
@@ -138,8 +144,34 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <div className="relative w-full flex-1 select-none z-20">
-      {/* Top-Right Direct Device Controls: Wi-Fi / Network (with Connected vs No Network Icons) | Direct Device Settings */}
+      {/* Top-Right Direct Device Controls: Source | Wi-Fi / Network | Direct Device Settings */}
       <div className="absolute top-6 right-9 flex items-center space-x-4">
+        {onSelectSource && (
+          <>
+            <button
+              type="button"
+              onClick={onSelectSource}
+              aria-label={`Select TV Input Source (${activeSourceLabel})`}
+              title="Select TV Input Source"
+              className={`px-3.5 py-2 rounded-2xl transition-all duration-200 cursor-pointer flex items-center space-x-2.5 ${
+                isSourceFocused
+                  ? 'bg-black/65 ring-3 ring-amber-400 shadow-[0_0_24px_rgba(250,204,21,0.9)] scale-105'
+                  : 'bg-black/30 hover:bg-black/50 border border-white/25 hover:scale-105'
+              }`}
+            >
+              <Tv className="w-7 h-7 text-purple-300 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.4)]" />
+              <div className="flex flex-col items-start leading-tight">
+                <span className="text-xs font-extrabold tracking-wide text-white">Source</span>
+                <span className="text-[10px] font-semibold text-purple-200">
+                  {activeSourceLabel}
+                </span>
+              </div>
+            </button>
+
+            <div className="h-9 w-[2px] bg-white/85 rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.25)]" />
+          </>
+        )}
+
         <button
           type="button"
           onClick={onSelectWifi}

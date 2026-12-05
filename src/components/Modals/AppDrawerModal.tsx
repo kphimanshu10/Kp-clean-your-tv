@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Search, Pin, PinOff, Play, RefreshCw, Plus } from 'lucide-react';
+import { X, Search, Pin, PinOff, Play, RefreshCw, Plus, Tv } from 'lucide-react';
 import { AppShortcut } from '../../types/launcher';
 import { renderDefaultAppIcon } from '../BottomDock';
 
@@ -11,6 +11,7 @@ interface AppDrawerModalProps {
   onToggleDockPin: (appId: string) => void;
   onAddCustomApp?: (app: AppShortcut) => void;
   onRefreshInstalledApps?: () => void;
+  onOpenTvSource?: () => void;
 }
 
 export function ensureElementVisibleInContainer(
@@ -96,6 +97,7 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
   onToggleDockPin,
   onAddCustomApp,
   onRefreshInstalledApps,
+  onOpenTvSource,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'alpha' | 'default'>('default');
@@ -295,6 +297,18 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2">
+            {onOpenTvSource && (
+              <button
+                type="button"
+                onClick={onOpenTvSource}
+                className="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-600 focus:ring-2 focus:ring-amber-400 text-white text-xs font-extrabold flex items-center space-x-1.5 transition-colors cursor-pointer"
+                title="Select TV Input Source"
+              >
+                <Tv className="w-3.5 h-3.5" />
+                <span>Source</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowAddForm(prev => !prev)}

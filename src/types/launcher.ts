@@ -99,7 +99,7 @@ export interface LauncherSettings {
   customWallpaperUrl: string;
   soundEffects: boolean;
   dpadSensitivity: 'fast' | 'normal' | 'smooth';
-  defaultSetopboxPort: 'hdmi1' | 'hdmi2' | 'av';
+  defaultSetopboxPort: 'hdmi1' | 'hdmi2' | 'hdmi3' | 'av' | 'atv' | 'dtv' | 'source_menu';
   simulateCloudTvOs: boolean;
   safeRecoveryConfirmed: boolean;
   weatherLocation: string;
