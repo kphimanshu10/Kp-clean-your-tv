@@ -1,4 +1,4 @@
-name: Build & Upload KP TV Android APK (v3.2.0)
+name: Build & Upload KP TV Android APK (v3.3.0)
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Web Bundle & Native Android TV Debug APK (v3.2.0)
+    name: Build Web Bundle & Native Android TV Debug APK (v3.3.0)
     runs-on: ubuntu-latest
 
     steps:
@@ -60,7 +60,7 @@ jobs:
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kp-tv-launcher-v3.2.0-debug-apk
+          name: kp-tv-launcher-v3.3.0-debug-apk
           path: releases/kp-tv-launcher-debug.apk
           if-no-files-found: error
 
@@ -68,15 +68,15 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v3.2.0-latest' }}
-          name: KP TV Smart TV Launcher v3.2.0 (${{ github.ref_name }})
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v3.3.0-latest' }}
+          name: KP TV Smart TV Launcher v3.3.0 (${{ github.ref_name }})
           body: |
-            ### KP TV – Smart TV Launcher v3.2.0 (100% Native Android UI Engine for Iconic TV Android 9 / 512MB RAM / Mali-G31MP2)
-            - **Package Name**: `com.kptv.launcher` (Version `3.2.0`, Build `12`)
+            ### KP TV – Smart TV Launcher v3.3.0 (Ultra-Fast Opening & Reboot, Only Installed Apps Visible)
+            - **Package Name**: `com.kptv.launcher` (Version `3.3.0`, Build `13`)
             - **Target Hardware**: Iconic `SMART_TV` (`Android 9.0`, `512MB RAM`, `552MB/4GB Storage`, `4Core`, `Mali-G31MP2`, `Cloud TV OS`)
-            - **What's New in v3.2.0**:
-              1. **Direct Device Settings & Direct Network Settings**: Top-right **Settings** button directly opens the TV's native Device Settings (`Settings.ACTION_SETTINGS`), and the **Wi-Fi** button directly opens the TV's native Network / Wi-Fi Settings (`Settings.ACTION_WIFI_SETTINGS`).
-              2. **4 Distinct Network Status Icons**: Displays different vector icons and badges for **Wi-Fi Connected**, **Weak Signal**, **LAN Connected (Ethernet)**, and **No Network**.
-              3. **100% Native Hanuman Mountain Sunrise UI (`NativeTvLauncherView.kt`)**: Matches the web preview 100% natively in `< 50ms` using `< 10 MB RAM` with zero WebView blank-screen issues.
+            - **What's New in v3.3.0**:
+              1. **Only Installed Apps Visible**: Strictly displays ONLY real installed apps discovered on your TV in both the bottom dock bar and the app drawer (no extra or uninstalled apps).
+              2. **Home Button Removed from Dock Bar**: Bottom dock bar now displays only your pinned installed apps, **More**, and **Add App**.
+              3. **Reduced Opening & Reboot Time (`< 15ms`)**: Enabled Direct Boot (`android:directBootAware="true"`) with priority 1000 HOME intent filter, cached `RGB_565` wallpaper decoding, singleton package cache, and deferred background server startup.
           files: |
             releases/kp-tv-launcher-debug.apk

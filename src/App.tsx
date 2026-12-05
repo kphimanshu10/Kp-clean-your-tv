@@ -89,7 +89,7 @@ export default function App() {
     }
   });
 
-  // Sync Real Installed Android Apps when running on the TV APK
+  // Sync Real Installed Android Apps when running on the TV APK (Strictly ONLY installed apps)
   const syncInstalledAndroidApps = useCallback(() => {
     try {
       if (typeof window !== 'undefined' && window.AndroidTvBridge?.getInstalledApps) {
@@ -102,7 +102,9 @@ export default function App() {
               (a, b) => a.dockOrder - b.dockOrder
             );
 
-            const updatedDock: AppShortcut[] = defaultDockItems.map((dockItem, idx) => {
+            // Only include default dock items that are actually installed on the device
+            const installedDockMatches: AppShortcut[] = [];
+            for (const dockItem of defaultDockItems) {
               const match = nativeApps.find(
                 na =>
                   na.packageName.toLowerCase() === dockItem.packageName.toLowerCase() ||
@@ -114,46 +116,44 @@ export default function App() {
                     (na.packageName.toLowerCase().includes('amazonvideo') ||
                       na.packageName.toLowerCase().includes('prime')))
               );
-              if (match) {
+              if (match && !matchedPackages.has(match.packageName.toLowerCase())) {
                 matchedPackages.add(match.packageName.toLowerCase());
-                return {
+                installedDockMatches.push({
                   ...dockItem,
+                  name: match.label || dockItem.name,
                   packageName: match.packageName,
                   customIcon: match.iconDataUrl || dockItem.customIcon,
                   isInstalled: true,
                   inDock: true,
-                  dockOrder: idx,
-                };
+                  dockOrder: installedDockMatches.length,
+                });
               }
-              return {
-                ...dockItem,
-                isInstalled: true,
-                inDock: true,
-                dockOrder: idx,
-              };
-            });
+            }
 
-            const installedDrawerApps: AppShortcut[] = nativeApps
+            const remainingInstalledApps: AppShortcut[] = nativeApps
               .filter(na => !matchedPackages.has(na.packageName.toLowerCase()))
-              .map((na, idx) => ({
-                id: `android-${na.packageName}`,
-                name: na.label || na.packageName,
-                packageName: na.packageName,
-                activityName: na.activityName,
-                iconType: 'custom' as const,
-                customIcon:
-                  na.iconDataUrl ||
-                  `https://kptv.local/app-icon/${encodeURIComponent(na.packageName)}.png`,
-                category: 'utility' as const,
-                inDock: false,
-                dockOrder: 100 + idx,
-                isPreinstalled: true,
-                isTrusted: true,
-                isInstalled: true,
-                accentColor: '#0284c7',
-              }));
+              .map((na, idx) => {
+                const autoPinToFillDock = installedDockMatches.length + idx < 4;
+                return {
+                  id: `android-${na.packageName}`,
+                  name: na.label || na.packageName,
+                  packageName: na.packageName,
+                  activityName: na.activityName,
+                  iconType: 'custom' as const,
+                  customIcon:
+                    na.iconDataUrl ||
+                    `https://kptv.local/app-icon/${encodeURIComponent(na.packageName)}.png`,
+                  category: 'utility' as const,
+                  inDock: autoPinToFillDock,
+                  dockOrder: autoPinToFillDock ? installedDockMatches.length + idx : 100 + idx,
+                  isPreinstalled: true,
+                  isTrusted: true,
+                  isInstalled: true,
+                  accentColor: '#0284c7',
+                };
+              });
 
-            return [...updatedDock, ...installedDrawerApps];
+            return [...installedDockMatches, ...remainingInstalledApps];
           });
         }
       }
@@ -227,9 +227,12 @@ export default function App() {
     }
   }, [apps]);
 
-  const dockApps = apps.filter(a => a.inDock).sort((a, b) => a.dockOrder - b.dockOrder);
-  // Total dock slots: 0 (Home) + dockApps.length + 1 (More) + 1 (Add App)
-  const totalDockButtons = dockApps.length + 3;
+  const installedAppsOnly = apps.filter(a => a.isInstalled !== false);
+  const dockApps = installedAppsOnly
+    .filter(a => a.inDock)
+    .sort((a, b) => a.dockOrder - b.dockOrder);
+  // Total dock slots: dockApps.length + 1 (More) + 1 (Add App) — No Home button in dock
+  const totalDockButtons = dockApps.length + 2;
 
   // Determine active wallpaper render mode
   const activePreset = WALLPAPER_PRESETS.find(p => p.id === settings.wallpaperPreset);
@@ -363,13 +366,10 @@ export default function App() {
     }
 
     if (navState.zone === 'dock') {
-      if (navState.dockIndex === 0) {
-        // Home
-        setActiveModal('none');
-      } else if (navState.dockIndex <= dockApps.length) {
-        const targetApp = dockApps[navState.dockIndex - 1];
+      if (navState.dockIndex < dockApps.length) {
+        const targetApp = dockApps[navState.dockIndex];
         if (targetApp) triggerAppLaunch(targetApp);
-      } else if (navState.dockIndex === dockApps.length + 1) {
+      } else if (navState.dockIndex === dockApps.length) {
         syncInstalledAndroidApps();
         setActiveModal('apps');
       } else {
@@ -590,31 +590,27 @@ export default function App() {
           }}
         />
 
-        {/* Unified Bottom Application Dock Bar */}
+        {/* Unified Bottom Application Dock Bar (Only Installed Apps, More, Add App — No Home Button) */}
         <BottomDock
           dockApps={dockApps}
           focusedIndex={navState.dockIndex}
           isFocusedZone={navState.zone === 'dock'}
-          onSelectHome={() => {
-            soundFx.playSelect();
-            setNavState({ zone: 'dock', dockIndex: 0, headerIndex: 0 });
-          }}
           onLaunchApp={app => {
             const idx = dockApps.findIndex(a => a.id === app.id);
             if (idx !== -1) {
-              setNavState({ zone: 'dock', dockIndex: idx + 1, headerIndex: 0 });
+              setNavState({ zone: 'dock', dockIndex: idx, headerIndex: 0 });
             }
             triggerAppLaunch(app);
           }}
           onOpenMoreApps={() => {
             soundFx.playSelect();
-            setNavState({ zone: 'dock', dockIndex: dockApps.length + 1, headerIndex: 0 });
+            setNavState({ zone: 'dock', dockIndex: dockApps.length, headerIndex: 0 });
             syncInstalledAndroidApps();
             setActiveModal('apps');
           }}
           onOpenAddApp={() => {
             soundFx.playSelect();
-            setNavState({ zone: 'dock', dockIndex: dockApps.length + 2, headerIndex: 0 });
+            setNavState({ zone: 'dock', dockIndex: dockApps.length + 1, headerIndex: 0 });
             syncInstalledAndroidApps();
             setActiveModal('add-app');
           }}
@@ -623,7 +619,7 @@ export default function App() {
         {/* Modals */}
         {(activeModal === 'apps' || activeModal === 'add-app') && (
           <AppDrawerModal
-            allApps={apps}
+            allApps={installedAppsOnly}
             initialMode={activeModal === 'add-app' ? 'add' : 'browse'}
             onClose={() => setActiveModal('none')}
             onLaunchApp={app => {

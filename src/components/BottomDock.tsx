@@ -6,7 +6,7 @@ interface BottomDockProps {
   dockApps: AppShortcut[];
   focusedIndex: number;
   isFocusedZone: boolean;
-  onSelectHome: () => void;
+  onSelectHome?: () => void;
   onLaunchApp: (app: AppShortcut) => void;
   onOpenMoreApps: () => void;
   onOpenAddApp: () => void;
@@ -273,18 +273,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   dockApps,
   focusedIndex,
   isFocusedZone,
-  onSelectHome,
   onLaunchApp,
   onOpenMoreApps,
   onOpenAddApp,
 }) => {
-  // Index 0 = Home
-  // Index 1..dockApps.length = dockApps
-  // Index dockApps.length + 1 = More
-  // Index dockApps.length + 2 = Add App
-  const isHomeFocused = !isFocusedZone || focusedIndex === 0;
-  const moreIndex = dockApps.length + 1;
-  const addAppIndex = dockApps.length + 2;
+  // Index 0..dockApps.length - 1 = installed dockApps
+  // Index dockApps.length = More
+  // Index dockApps.length + 1 = Add App
+  const moreIndex = dockApps.length;
+  const addAppIndex = dockApps.length + 1;
   const isMoreFocused = isFocusedZone && focusedIndex === moreIndex;
   const isAddAppFocused = isFocusedZone && focusedIndex === addAppIndex;
 
@@ -301,38 +298,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
         }}
       >
-        {/* Left Section: Home + Pinned Streaming Apps */}
+        {/* Left Section: Only Installed Pinned Apps (No Home Button) */}
         <div className="flex-1 flex items-center justify-around pr-4">
-          {/* 0: Home Button (Golden Glowing Card when active/focused) */}
-          <button
-            type="button"
-            onClick={onSelectHome}
-            aria-label="Home"
-            className={`w-[138px] h-[108px] rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
-              isHomeFocused ? 'scale-[1.03] z-10' : 'hover:bg-white/10'
-            }`}
-            style={isHomeFocused ? GOLDEN_FOCUS_STYLE : undefined}
-          >
-            {/* Solid White House Icon */}
-            <svg
-              viewBox="0 0 24 24"
-              className="w-11 h-11 fill-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
-            >
-              <path d="M12 3.2L2.5 11.2h2.7v8.6h5.1v-5.5h3.4v5.5h5.1v-8.6h2.7L12 3.2z" />
-            </svg>
-            <span
-              className={`text-[18px] font-bold tracking-tight mt-1 leading-none ${
-                isHomeFocused ? 'text-[#facc15]' : 'text-white'
-              }`}
-            >
-              Home
-            </span>
-          </button>
-
-          {/* Pinned Apps (YouTube, Net Mirror TV, Hotstar, Prime Video) */}
           {dockApps.map((app, idx) => {
-            const itemIndex = idx + 1;
-            const isAppFocused = isFocusedZone && focusedIndex === itemIndex;
+            const isAppFocused = (!isFocusedZone && idx === 0) || (isFocusedZone && focusedIndex === idx);
 
             return (
               <button
@@ -340,7 +309,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 type="button"
                 onClick={() => onLaunchApp(app)}
                 aria-label={`Launch ${app.name}`}
-                className={`min-w-[126px] h-[108px] px-3 rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
+                className={`min-w-[132px] h-[108px] px-3 rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
                   isAppFocused ? 'scale-[1.04] z-10' : 'hover:scale-105'
                 }`}
                 style={isAppFocused ? GOLDEN_FOCUS_STYLE : undefined}
@@ -367,7 +336,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           <button
             type="button"
             onClick={onOpenMoreApps}
-            aria-label="More Apps"
+            aria-label="More Installed Apps"
             className={`w-[120px] h-[108px] rounded-[20px] flex flex-col items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
               isMoreFocused ? 'scale-[1.04] z-10' : 'hover:scale-105'
             }`}

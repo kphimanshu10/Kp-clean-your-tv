@@ -140,7 +140,7 @@ object SetopboxHelper {
 
         // 3. Dynamic scan for any installed system TV / HDMI / Source app on Cloud TV OS
         try {
-            val allApps = InstalledAppsRepository(context).getAllInstalledApps(includeDefaultPresetsIfMissing = false)
+            val allApps = InstalledAppsRepository(context).getAllInstalledApps()
             val tvApp = allApps.firstOrNull { app ->
                 val p = app.packageName.lowercase()
                 val l = app.label.lowercase()

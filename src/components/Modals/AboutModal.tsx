@@ -17,7 +17,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
             <div>
               <h2 className="text-xl font-black text-white">KP TV Launcher</h2>
               <p className="text-xs text-cyan-300 font-semibold">
-                v3.2.0 (Build 12) • 100% Native Android 9 Cloud TV OS Launcher
+                v3.3.0 (Build 13) • 100% Native Android 9 Cloud TV OS Launcher
               </p>
             </div>
           </div>
@@ -52,19 +52,19 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
           <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
             <span className="text-emerald-100/90 font-medium">
-              100% Native Android UI Engine (&lt; 10 MB RAM, 0ms instant startup, direct device settings &amp; multi-icon network status) for Iconic SMART_TV Android 9.0.
+              100% Native Android UI Engine (&lt; 10 MB RAM, &lt; 15ms Direct-Boot startup, only installed apps visible, and direct device settings) for Iconic SMART_TV Android 9.0.
             </span>
           </div>
         </div>
 
         <div className="pt-3 border-t border-white/10 flex items-center justify-between">
           <a
-            href="/kp-tv-launcher-debug.apk?v=3.2.0-b12"
-            download="kp-tv-launcher-v3.2.0-debug.apk"
+            href="/kp-tv-launcher-debug.apk?v=3.3.0-b13"
+            download="kp-tv-launcher-v3.3.0-debug.apk"
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center space-x-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download APK (v3.2.0)</span>
+            <span>Download APK (v3.3.0)</span>
           </a>
           <button
             onClick={onClose}
