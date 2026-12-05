@@ -1,23 +1,18 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Search, Pin, PinOff, Play, RefreshCw } from 'lucide-react';
+import { X, Search, Pin, PinOff, Play, RefreshCw, Plus } from 'lucide-react';
 import { AppShortcut } from '../../types/launcher';
 import { renderDefaultAppIcon } from '../BottomDock';
 
 interface AppDrawerModalProps {
   allApps: AppShortcut[];
+  initialMode?: 'browse' | 'add';
   onClose: () => void;
   onLaunchApp: (app: AppShortcut) => void;
   onToggleDockPin: (appId: string) => void;
+  onAddCustomApp?: (app: AppShortcut) => void;
   onRefreshInstalledApps?: () => void;
 }
 
-/**
- * Checks whether the target element (or its enclosing app card) is completely within
- * the visible viewport area of the scrollable list container by comparing its
- * boundingClientRect against the container's boundingClientRect and dimensions.
- * If partially hidden or out of view, triggers container.scrollTo({ behavior: 'smooth' })
- * before focus is applied.
- */
 export function ensureElementVisibleInContainer(
   container: HTMLElement | null,
   targetElement: HTMLElement | null
@@ -39,7 +34,6 @@ export function ensureElementVisibleInContainer(
   const padY = 20;
   const padX = 16;
 
-  // Relative coordinates of the card inside the container's visible viewport
   const relativeTop = cardRect.top - containerRect.top;
   const relativeBottom = cardRect.bottom - containerRect.top;
   const relativeLeft = cardRect.left - containerRect.left;
@@ -96,13 +90,19 @@ export function ensureElementVisibleInContainer(
 
 export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
   allApps,
+  initialMode = 'browse',
   onClose,
   onLaunchApp,
   onToggleDockPin,
+  onAddCustomApp,
   onRefreshInstalledApps,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'alpha' | 'default'>('default');
+  const [showAddForm, setShowAddForm] = useState<boolean>(initialMode === 'add');
+  const [customName, setCustomName] = useState('');
+  const [customPackage, setCustomPackage] = useState('');
+  const [pinOnCreate, setPinOnCreate] = useState(true);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
@@ -117,14 +117,12 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
     filtered = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  // Scroll container to reveal element before applying focus
   const focusItemWithSmoothScroll = useCallback((nextEl: HTMLElement | null) => {
     if (!nextEl) return;
     ensureElementVisibleInContainer(gridContainerRef.current, nextEl);
     nextEl.focus({ preventScroll: true });
   }, []);
 
-  // Focus first app card on open
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const firstBtn = gridContainerRef.current?.querySelector<HTMLElement>(
@@ -137,7 +135,6 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [focusItemWithSmoothScroll]);
 
-  // D-Pad 2D Grid Navigation: checks viewport visibility and calls scrollTo BEFORE applying focus
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -231,7 +228,6 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
         nextCandidate = focusables[fallbackIdx];
       }
 
-      // Check viewport bounds and trigger scrollTo BEFORE applying focus to the next item
       focusItemWithSmoothScroll(nextCandidate);
     };
 
@@ -239,18 +235,49 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [focusItemWithSmoothScroll]);
 
+  const handleCreateCustomApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = customName.trim();
+    if (!trimmedName || !onAddCustomApp) return;
+
+    const pkg =
+      customPackage.trim() ||
+      `com.kptv.custom.${trimmedName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+
+    const newApp: AppShortcut = {
+      id: `custom-${Date.now()}`,
+      name: trimmedName,
+      packageName: pkg,
+      iconType: 'custom',
+      category: 'streaming',
+      inDock: pinOnCreate,
+      dockOrder: 99,
+      isPreinstalled: false,
+      isTrusted: true,
+      isInstalled: true,
+      accentColor: '#0284c7',
+    };
+
+    onAddCustomApp(newApp);
+    setCustomName('');
+    setCustomPackage('');
+    setShowAddForm(false);
+  };
+
   return (
     <div
       ref={modalRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-2xl p-6 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-2xl p-6 select-none"
     >
-      <div className="relative w-full max-w-5xl h-[84vh] rounded-3xl bg-slate-900/95 border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-5xl h-[84vh] rounded-3xl bg-slate-900/95 border border-white/15 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 flex flex-col overflow-hidden">
         {/* Top Header */}
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <div className="flex items-center space-x-3">
-            <h2 className="text-xl font-black text-white tracking-tight">Apps</h2>
-            <span className="text-xs bg-slate-800 text-cyan-300 font-bold px-2.5 py-0.5 rounded-full border border-white/10">
-              {filtered.length}
+            <h2 className="text-xl font-black text-white tracking-tight">
+              {showAddForm ? 'Add App to Dock' : 'All Apps'}
+            </h2>
+            <span className="text-xs text-slate-400 font-semibold">
+              · {filtered.length} apps
             </span>
           </div>
 
@@ -262,16 +289,30 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
                 placeholder="Search apps..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400"
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400"
               />
             </div>
           </div>
 
           <div className="flex items-center space-x-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(prev => !prev)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer ${
+                showAddForm
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Shortcut</span>
+            </button>
+
             {onRefreshInstalledApps && (
               <button
+                type="button"
                 onClick={onRefreshInstalledApps}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 focus:ring-2 focus:ring-cyan-400 text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 focus:ring-2 focus:ring-amber-400 text-slate-200 transition-colors cursor-pointer"
                 title="Refresh Installed Apps"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -279,10 +320,11 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
             )}
 
             <button
+              type="button"
               onClick={() => setSortBy(sortBy === 'alpha' ? 'default' : 'alpha')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold focus:ring-2 focus:ring-cyan-400 transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-400 transition-colors cursor-pointer ${
                 sortBy === 'alpha'
-                  ? 'bg-cyan-600 text-white'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-slate-800 text-slate-300 hover:text-white'
               }`}
             >
@@ -290,14 +332,56 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close Apps"
-              className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white hover:bg-red-600 focus:ring-2 focus:ring-cyan-400 transition-colors cursor-pointer"
+              className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white hover:bg-red-600 focus:ring-2 focus:ring-amber-400 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
+
+        {/* Optional Add Custom App Form */}
+        {showAddForm && (
+          <form
+            onSubmit={handleCreateCustomApp}
+            className="mt-4 p-4 rounded-2xl bg-slate-950/90 border border-amber-400/40 flex flex-wrap items-center gap-3"
+          >
+            <input
+              type="text"
+              required
+              placeholder="App Name (e.g. JioCinema, Plex)"
+              value={customName}
+              onChange={e => setCustomName(e.target.value)}
+              className="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-400"
+            />
+            <input
+              type="text"
+              placeholder="Android Package Name (optional)"
+              value={customPackage}
+              onChange={e => setCustomPackage(e.target.value)}
+              className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-400"
+            />
+            <button
+              type="button"
+              onClick={() => setPinOnCreate(!pinOnCreate)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                pinOnCreate
+                  ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {pinOnCreate ? 'Pin to Dock: Yes' : 'Pin to Dock: No'}
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer"
+            >
+              Add App
+            </button>
+          </form>
+        )}
 
         {/* Scrollable Apps Grid Container */}
         <div
@@ -315,36 +399,49 @@ export const AppDrawerModal: React.FC<AppDrawerModalProps> = ({
               <div
                 key={app.id}
                 data-app-card="true"
-                className="p-3.5 rounded-2xl bg-slate-950/85 border border-white/10 hover:border-cyan-400/60 focus-within:border-cyan-400 focus-within:bg-slate-900/95 focus-within:scale-[1.02] focus-within:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-200 ease-out flex flex-col justify-between"
+                className="p-3.5 rounded-2xl bg-slate-950/85 border border-white/10 hover:border-amber-400/60 focus-within:border-amber-400 focus-within:bg-slate-900/95 focus-within:scale-[1.02] focus-within:shadow-[0_0_20px_rgba(250,204,21,0.3)] transition-all duration-200 ease-out flex flex-col justify-between"
               >
                 <div className="flex items-center space-x-3 mb-3">
                   {renderDefaultAppIcon(app, 'drawer')}
-                  <h3 className="text-sm font-bold text-white truncate flex-1">{app.name}</h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-white truncate">{app.name}</h3>
+                    <span className="text-[11px] text-slate-400 block truncate">
+                      {app.inDock ? 'Pinned in Dock' : 'Available'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center space-x-2 pt-2 border-t border-white/5">
                   <button
+                    type="button"
                     data-app-primary-btn={index === 0 ? 'true' : undefined}
                     onClick={() => onLaunchApp(app)}
-                    className="flex-1 py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-cyan-300 text-white text-xs font-bold transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
+                    className="flex-1 py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-amber-300 text-white text-xs font-bold transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
                   >
                     <Play className="w-3 h-3 fill-current" />
                     <span>Open</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onToggleDockPin(app.id)}
-                    title={app.inDock ? 'Unpin from Dock' : 'Pin to Dock'}
-                    className={`p-1.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-300 transition-colors cursor-pointer ${
+                    title={app.inDock ? 'Remove from Dock' : 'Add to Dock'}
+                    className={`px-2.5 py-1.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 text-xs font-bold flex items-center space-x-1 transition-colors cursor-pointer ${
                       app.inDock
-                        ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/50 hover:bg-red-950 hover:text-red-400'
-                        : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-red-950 hover:text-red-300'
+                        : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'
                     }`}
                   >
                     {app.inDock ? (
-                      <PinOff className="w-3.5 h-3.5" />
+                      <>
+                        <PinOff className="w-3.5 h-3.5" />
+                        <span>Unpin</span>
+                      </>
                     ) : (
-                      <Pin className="w-3.5 h-3.5" />
+                      <>
+                        <Pin className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </>
                     )}
                   </button>
                 </div>

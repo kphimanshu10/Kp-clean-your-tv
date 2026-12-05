@@ -2,58 +2,58 @@ import { AppShortcut, CricketMatch, LiveChannel } from '../types/launcher';
 
 export const INITIAL_APPS: AppShortcut[] = [
   {
-    id: 'netmirror',
-    name: 'NetMirror TV',
-    packageName: 'com.netmirror.app',
-    iconType: 'netmirror',
-    category: 'streaming',
-    inDock: true,
-    dockOrder: 0,
-    isPreinstalled: true,
-    isTrusted: true,
-    isInstalled: true,
-    accentColor: '#2563eb',
-  },
-  {
-    id: 'hotstar',
-    name: 'JioHotstar',
-    packageName: 'in.startv.hotstar.dplus',
-    iconType: 'hotstar',
-    category: 'streaming',
-    inDock: true,
-    dockOrder: 1,
-    isPreinstalled: true,
-    isTrusted: true,
-    isInstalled: true,
-    accentColor: '#0c2461',
-  },
-  {
     id: 'youtube',
     name: 'YouTube',
     packageName: 'com.google.android.youtube.tv',
     iconType: 'youtube',
     category: 'streaming',
     inDock: true,
-    dockOrder: 2,
+    dockOrder: 0,
     isPreinstalled: true,
     isTrusted: true,
     isInstalled: true,
     accentColor: '#ff0000',
   },
   {
-    id: 'airtel',
-    name: 'Airtel',
-    packageName: 'com.airtel.tv',
-    iconType: 'airtel',
+    id: 'netmirror',
+    name: 'Net Mirror TV',
+    packageName: 'com.netmirror.app',
+    iconType: 'netmirror',
+    category: 'streaming',
+    inDock: true,
+    dockOrder: 1,
+    isPreinstalled: true,
+    isTrusted: true,
+    isInstalled: true,
+    accentColor: '#e50914',
+  },
+  {
+    id: 'hotstar',
+    name: 'Hotstar',
+    packageName: 'in.startv.hotstar.dplus',
+    iconType: 'hotstar',
+    category: 'streaming',
+    inDock: true,
+    dockOrder: 2,
+    isPreinstalled: true,
+    isTrusted: true,
+    isInstalled: true,
+    accentColor: '#0c2461',
+  },
+  {
+    id: 'prime',
+    name: 'Prime Video',
+    packageName: 'com.amazon.amazonvideo.livingroom',
+    iconType: 'prime',
     category: 'streaming',
     inDock: true,
     dockOrder: 3,
     isPreinstalled: true,
     isTrusted: true,
     isInstalled: true,
-    accentColor: '#e11d48',
+    accentColor: '#00a8e1',
   },
-  // Preserved installed streaming apps (Never uninstalled; can be pinned to dock anytime)
+  // Additional installed apps available in More / Add App drawer
   {
     id: 'netflix',
     name: 'Netflix',
@@ -68,17 +68,17 @@ export const INITIAL_APPS: AppShortcut[] = [
     accentColor: '#e50914',
   },
   {
-    id: 'prime',
-    name: 'Prime Video',
-    packageName: 'com.amazon.amazonvideo.livingroom',
-    iconType: 'prime',
+    id: 'airtel',
+    name: 'Airtel Xstream',
+    packageName: 'com.airtel.tv',
+    iconType: 'airtel',
     category: 'streaming',
     inDock: false,
     dockOrder: 99,
     isPreinstalled: true,
     isTrusted: true,
     isInstalled: true,
-    accentColor: '#00a8e1',
+    accentColor: '#e11d48',
   },
   {
     id: 'spotify',
@@ -147,12 +147,5 @@ export const INITIAL_APPS: AppShortcut[] = [
   },
 ];
 
-// Hardcoded demo scores removed per specification:
-// Never display sample scores as real-time scores.
-// Real matches are fetched dynamically via src/services/cricketService.ts
 export const CRICKET_MATCHES: CricketMatch[] = [];
-
-// Example IPTV streams removed per user specification:
-// Live TV only loads user-provided IPTV playlist links (pasted directly or scanned via Mobile QR).
 export const LIVE_CHANNELS: LiveChannel[] = [];
-

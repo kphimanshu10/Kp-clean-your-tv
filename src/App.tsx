@@ -5,19 +5,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
-import { Sidebar } from './components/Sidebar';
-import { LiveTvCard } from './components/HeroCards/LiveTvCard';
-import { SetopboxCard } from './components/HeroCards/SetopboxCard';
-import { CricketScoreCard } from './components/HeroCards/CricketScoreCard';
 import { BottomDock } from './components/BottomDock';
-import { OnlineLinkPlayerModal } from './components/Modals/OnlineLinkPlayerModal';
-import { SetopboxModal } from './components/Modals/SetopboxModal';
-import { CricketScoreModal } from './components/Modals/CricketScoreModal';
 import { AppDrawerModal } from './components/Modals/AppDrawerModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
-import { AboutModal } from './components/Modals/AboutModal';
 import { WifiModal } from './components/Modals/WifiModal';
-import { NotificationsModal } from './components/Modals/NotificationsModal';
 import { WallpaperModal } from './components/Modals/WallpaperModal';
 import { DynamicWallpaper } from './components/DynamicWallpaper';
 import { INITIAL_APPS } from './data/mockData';
@@ -25,20 +16,20 @@ import { WALLPAPER_PRESETS } from './data/wallpapers';
 import {
   AndroidInstalledApp,
   AppShortcut,
-  CricketApiConfig,
-  CricketMatch,
-  CricketServiceStatus,
   LauncherSettings,
-  ScreenView,
   DeviceDiagnostics,
 } from './types/launcher';
-import { SpatialNavState, handleSpatialDpad } from './utils/launcherLogic';
 import { soundFx } from './utils/audio';
 import { detectDeviceEnvironment } from './utils/hardwareDetection';
-import { fetchLiveCricketMatches } from './services/cricketService';
 
 const BASE_TV_WIDTH = 1280;
 const BASE_TV_HEIGHT = 720;
+
+interface HomeNavState {
+  zone: 'dock' | 'header';
+  dockIndex: number;   // 0: Home, 1..N: dockApps, N+1: More, N+2: Add App
+  headerIndex: number; // 0: Wi-Fi, 1: Settings
+}
 
 export default function App() {
   // Responsive 16:9 TV Viewport Scaling State
@@ -63,12 +54,9 @@ export default function App() {
     };
   }, []);
 
-  // Screen & Navigation States
-  const [currentScreen, setCurrentScreen] = useState<ScreenView>('home');
-  const [navState, setNavState] = useState<SpatialNavState>({
-    zone: 'cards',
-    sidebarIndex: 0,
-    cardIndex: 0, // 0: Live TV, 1: Setopbox, 2: Cricket
+  // Navigation State: starts focused on 'Home' (dockIndex: 0) in the bottom dock matching the reference image
+  const [navState, setNavState] = useState<HomeNavState>({
+    zone: 'dock',
     dockIndex: 0,
     headerIndex: 0,
   });
@@ -81,14 +69,14 @@ export default function App() {
 
   useEffect(() => {
     if (!tvToast) return;
-    const t = setTimeout(() => setTvToast(null), 3200);
+    const t = setTimeout(() => setTvToast(null), 3000);
     return () => clearTimeout(t);
   }, [tvToast]);
 
-  // App Data & Persistence (kptv_apps_v4 guarantees clean sync with Web Preview)
+  // App Data & Persistence (kptv_apps_v5 uses the new reference dock order: YouTube, Net Mirror TV, Hotstar, Prime Video)
   const [apps, setApps] = useState<AppShortcut[]>(() => {
     try {
-      const saved = localStorage.getItem('kptv_apps_v4');
+      const saved = localStorage.getItem('kptv_apps_v5');
       if (saved) {
         const parsed = JSON.parse(saved) as AppShortcut[];
         if (Array.isArray(parsed) && parsed.length >= 4) {
@@ -101,9 +89,7 @@ export default function App() {
     }
   });
 
-  // Sync Real Installed Android Apps when running on the TV APK:
-  // - Bottom Dock ALWAYS keeps the 4 default dock apps (NetMirror TV, JioHotstar, YouTube, Airtel) matching the Web Preview, with their default brand icons (or native icon if installed)
-  // - Apps Section (AppDrawerModal) displays all installed apps on the device + default apps with their default icons
+  // Sync Real Installed Android Apps when running on the TV APK
   const syncInstalledAndroidApps = useCallback(() => {
     try {
       if (typeof window !== 'undefined' && window.AndroidTvBridge?.getInstalledApps) {
@@ -124,7 +110,9 @@ export default function App() {
                   (dockItem.id === 'hotstar' && na.packageName.toLowerCase().includes('hotstar')) ||
                   (dockItem.id === 'netmirror' &&
                     na.packageName.toLowerCase().includes('netmirror')) ||
-                  (dockItem.id === 'airtel' && na.packageName.toLowerCase().includes('airtel'))
+                  (dockItem.id === 'prime' &&
+                    (na.packageName.toLowerCase().includes('amazonvideo') ||
+                      na.packageName.toLowerCase().includes('prime')))
               );
               if (match) {
                 matchedPackages.add(match.packageName.toLowerCase());
@@ -137,7 +125,6 @@ export default function App() {
                   dockOrder: idx,
                 };
               }
-              // Keep the default dock app and its default icon visible in the dock identical to the Web Preview
               return {
                 ...dockItem,
                 isInstalled: true,
@@ -179,54 +166,7 @@ export default function App() {
     syncInstalledAndroidApps();
   }, [syncInstalledAndroidApps]);
 
-  // First-time default Home Launcher prompt state
-  const [showDefaultLauncherPrompt, setShowDefaultLauncherPrompt] = useState<boolean>(() => {
-    try {
-      const alreadyPrompted = localStorage.getItem('kptv_default_launcher_prompted_v1') === 'true';
-      if (alreadyPrompted) return false;
-      const isAlreadyDefault = Boolean(window.AndroidTvBridge?.isDefaultHomeLauncher?.());
-      return !isAlreadyDefault;
-    } catch {
-      return false;
-    }
-  });
-
-  const handleSetAsDefaultLauncherNow = useCallback(() => {
-    soundFx.playSelect();
-    try {
-      localStorage.setItem('kptv_default_launcher_prompted_v1', 'true');
-    } catch {
-      // ignore
-    }
-    setShowDefaultLauncherPrompt(false);
-    if (typeof window !== 'undefined' && window.AndroidTvBridge?.requestDefaultHomeLauncher) {
-      window.AndroidTvBridge.requestDefaultHomeLauncher();
-      showTvToast('Select "KP TV" and choose "Always" to set as default launcher.');
-    } else {
-      showTvToast('Default Launcher request saved. On Android TV, select KP TV -> Always.');
-    }
-  }, [showTvToast]);
-
-  const handleDismissDefaultLauncherPrompt = useCallback(() => {
-    soundFx.playBack();
-    try {
-      localStorage.setItem('kptv_default_launcher_prompted_v1', 'true');
-    } catch {
-      // ignore
-    }
-    setShowDefaultLauncherPrompt(false);
-  }, []);
-
-  // Live Cricket Score State (No hardcoded demo scores)
-  const [cricketStatus, setCricketStatus] = useState<CricketServiceStatus>('unconfigured');
-  const [cricketMatches, setCricketMatches] = useState<CricketMatch[]>([]);
-  const [activeCricketMatch, setActiveCricketMatch] = useState<CricketMatch | null>(null);
-  const [cricketError, setCricketError] = useState<string | null>(
-    'Live score service not configured.'
-  );
-  const [cricketLastUpdated, setCricketLastUpdated] = useState<string | null>(null);
-
-  // Launcher Settings
+  // Launcher Settings (kptv_settings_v5 defaults to the Hanuman mountain sunrise wallpaper)
   const [settings, setSettings] = useState<LauncherSettings>(() => {
     const defaults: LauncherSettings = {
       clockFormat: '12h',
@@ -242,13 +182,13 @@ export default function App() {
       weatherLocation: 'New Delhi',
       temperatureUnit: 'C',
       themeMode: 'dark-cinematic',
-      accentColor: 'cyan',
-      showWeatherWidget: true,
-      showCricketWidget: true,
-      showQuickStatusBar: true,
+      accentColor: 'amber',
+      showWeatherWidget: false,
+      showCricketWidget: false,
+      showQuickStatusBar: false,
     };
     try {
-      const saved = localStorage.getItem('kptv_settings');
+      const saved = localStorage.getItem('kptv_settings_v5');
       return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
     } catch {
       return defaults;
@@ -260,67 +200,20 @@ export default function App() {
 
   // Active Modals
   const [activeModal, setActiveModal] = useState<
-    | 'none'
-    | 'onlineplayer'
-    | 'setopbox'
-    | 'cricket'
-    | 'apps'
-    | 'settings'
-    | 'about'
-    | 'wifi'
-    | 'notifications'
-    | 'wallpaper'
+    'none' | 'apps' | 'add-app' | 'settings' | 'wifi' | 'wallpaper'
   >('none');
-
-  const [onlinePlayerInitialUrl] = useState<string>('');
-
-  // Refresh Live Cricket Score
-  const refreshCricketScores = useCallback(async (configOverride?: CricketApiConfig) => {
-    setCricketStatus('loading');
-    const result = await fetchLiveCricketMatches(configOverride);
-    setCricketStatus(result.status);
-    setCricketMatches(result.matches);
-    setCricketError(result.errorMessage);
-    setCricketLastUpdated(result.lastUpdated);
-    if (result.matches.length > 0) {
-      setActiveCricketMatch(prev => {
-        if (prev) {
-          const found = result.matches.find(m => m.id === prev.id);
-          if (found) return found;
-        }
-        return result.matches[0];
-      });
-    } else {
-      setActiveCricketMatch(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshCricketScores();
-    const handleOnline = () => refreshCricketScores();
-    const handleOffline = () => {
-      setCricketStatus('offline');
-      setCricketError('TV is currently offline. Check Wi-Fi connection.');
-    };
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, [refreshCricketScores]);
 
   // Sync Audio Settings
   useEffect(() => {
     soundFx.setEnabled(settings.soundEffects);
     try {
-      localStorage.setItem('kptv_settings', JSON.stringify(settings));
+      localStorage.setItem('kptv_settings_v5', JSON.stringify(settings));
     } catch {
       // ignore
     }
   }, [settings]);
 
-  // Sync Apps Persistence (strip base64 data URLs before saving so localStorage never overflows)
+  // Sync Apps Persistence
   useEffect(() => {
     try {
       const compactApps = apps.map(a => ({
@@ -328,14 +221,15 @@ export default function App() {
         customIcon:
           a.customIcon && a.customIcon.startsWith('data:') ? undefined : a.customIcon,
       }));
-      localStorage.setItem('kptv_apps_v4', JSON.stringify(compactApps));
+      localStorage.setItem('kptv_apps_v5', JSON.stringify(compactApps));
     } catch {
       // ignore
     }
   }, [apps]);
 
   const dockApps = apps.filter(a => a.inDock).sort((a, b) => a.dockOrder - b.dockOrder);
-  const totalDockButtons = dockApps.length + 1;
+  // Total dock slots: 0 (Home) + dockApps.length + 1 (More) + 1 (Add App)
+  const totalDockButtons = dockApps.length + 3;
 
   // Determine active wallpaper render mode
   const activePreset = WALLPAPER_PRESETS.find(p => p.id === settings.wallpaperPreset);
@@ -365,33 +259,9 @@ export default function App() {
         showTvToast(`${app.name} is not installed on this TV.`);
         return;
       }
-      showTvToast(`Launching ${app.name} (${app.packageName})...`);
+      showTvToast(`Opening ${app.name}...`);
     },
     [showTvToast]
-  );
-
-  // Direct Setopbox Action: Clicking Setopbox or a source pill opens the selected source (HDMI 1, HDMI 2, or AV) immediately
-  const handleSetopboxDirectLaunch = useCallback(
-    (portOverride?: 'hdmi1' | 'hdmi2' | 'av') => {
-      soundFx.playSelect();
-      const activePort = portOverride || settings.defaultSetopboxPort || 'hdmi1';
-      if (portOverride && portOverride !== settings.defaultSetopboxPort) {
-        setSettings(s => ({ ...s, defaultSetopboxPort: portOverride }));
-      }
-      if (
-        typeof window !== 'undefined' &&
-        window.AndroidTvBridge &&
-        typeof window.AndroidTvBridge.switchHdmiInput === 'function'
-      ) {
-        const switched = window.AndroidTvBridge.switchHdmiInput(activePort);
-        if (switched) {
-          showTvToast(`Switched TV Source to ${activePort.toUpperCase()}`);
-          return;
-        }
-      }
-      showTvToast(`Setopbox Source: ${activePort.toUpperCase()}`);
-    },
-    [settings.defaultSetopboxPort, showTvToast]
   );
 
   // Reorder Dock Apps Left / Right
@@ -412,7 +282,7 @@ export default function App() {
       updatedOrder[swapIndex] = temp;
 
       const orderMap = new Map<string, number>();
-      updatedOrder.forEach((item, idx) => orderMap.set(item.id, idx + 1));
+      updatedOrder.forEach((item, idx) => orderMap.set(item.id, idx));
 
       return prev.map(item =>
         orderMap.has(item.id)
@@ -427,8 +297,7 @@ export default function App() {
     (direction: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT') => {
       soundFx.playFocus();
 
-      // If a modal or first-time default launcher prompt is open, move focus between interactive elements inside it
-      if (activeModal !== 'none' || showDefaultLauncherPrompt) {
+      if (activeModal !== 'none') {
         const focusables = Array.from(
           document.querySelectorAll<HTMLElement>(
             '.fixed.inset-0 button:not([disabled]), .fixed.inset-0 input:not([disabled]), .fixed.inset-0 select:not([disabled]), .fixed.inset-0 a[href], .fixed.inset-0 [tabindex="0"]'
@@ -445,7 +314,7 @@ export default function App() {
         const targetEl = focusables[nextIdx];
         if (targetEl) {
           targetEl.focus({ preventScroll: true });
-          if (activeModal !== 'apps') {
+          if (activeModal !== 'apps' && activeModal !== 'add-app') {
             targetEl.scrollIntoView({
               behavior: 'smooth',
               block: 'nearest',
@@ -456,95 +325,79 @@ export default function App() {
         return;
       }
 
-      setNavState(prev => handleSpatialDpad(direction, prev, totalDockButtons));
+      setNavState(prev => {
+        const next = { ...prev };
+        if (direction === 'UP') {
+          next.zone = 'header';
+        } else if (direction === 'DOWN') {
+          next.zone = 'dock';
+        } else if (direction === 'LEFT') {
+          if (next.zone === 'dock') {
+            next.dockIndex = Math.max(0, next.dockIndex - 1);
+          } else {
+            next.headerIndex = Math.max(0, next.headerIndex - 1);
+          }
+        } else if (direction === 'RIGHT') {
+          if (next.zone === 'dock') {
+            next.dockIndex = Math.min(totalDockButtons - 1, next.dockIndex + 1);
+          } else {
+            next.headerIndex = Math.min(1, next.headerIndex + 1);
+          }
+        }
+        return next;
+      });
     },
-    [activeModal, showDefaultLauncherPrompt, totalDockButtons]
+    [activeModal, totalDockButtons]
   );
 
   // OK / Enter Action Handler
   const handleRemoteEnter = useCallback(() => {
     soundFx.playSelect();
 
-    if (activeModal !== 'none' || showDefaultLauncherPrompt) {
+    if (activeModal !== 'none') {
       const activeEl = document.activeElement as HTMLElement | null;
       if (activeEl && activeEl !== document.body) {
         activeEl.click();
-      } else if (showDefaultLauncherPrompt) {
-        handleSetAsDefaultLauncherNow();
       }
       return;
     }
 
-    if (navState.zone === 'cards') {
-      if (navState.cardIndex === 0) setActiveModal('onlineplayer');
-      else if (navState.cardIndex === 1) handleSetopboxDirectLaunch();
-      else if (navState.cardIndex === 2) setActiveModal('cricket');
-    } else if (navState.zone === 'dock') {
-      if (navState.dockIndex < dockApps.length) {
-        triggerAppLaunch(dockApps[navState.dockIndex]);
+    if (navState.zone === 'dock') {
+      if (navState.dockIndex === 0) {
+        // Home
+        setActiveModal('none');
+      } else if (navState.dockIndex <= dockApps.length) {
+        const targetApp = dockApps[navState.dockIndex - 1];
+        if (targetApp) triggerAppLaunch(targetApp);
+      } else if (navState.dockIndex === dockApps.length + 1) {
+        syncInstalledAndroidApps();
+        setActiveModal('apps');
       } else {
         syncInstalledAndroidApps();
-        setActiveModal('apps');
+        setActiveModal('add-app');
       }
-    } else if (navState.zone === 'sidebar') {
-      const screens: ScreenView[] = ['home', 'apps', 'settings', 'about'];
-      const targetScreen = screens[navState.sidebarIndex];
-      setCurrentScreen(targetScreen);
-      if (targetScreen === 'apps') {
-        syncInstalledAndroidApps();
-        setActiveModal('apps');
-      }
-      if (targetScreen === 'settings') setActiveModal('settings');
-      if (targetScreen === 'about') setActiveModal('about');
     } else if (navState.zone === 'header') {
-      if (navState.headerIndex === 0) setActiveModal('wallpaper');
-      else if (navState.headerIndex === 1) setActiveModal('wifi');
-      else if (navState.headerIndex === 2) setActiveModal('settings');
-      else if (navState.headerIndex === 3) setActiveModal('notifications');
+      if (navState.headerIndex === 0) setActiveModal('wifi');
+      else setActiveModal('settings');
     }
-  }, [
-    navState,
-    activeModal,
-    showDefaultLauncherPrompt,
-    handleSetAsDefaultLauncherNow,
-    dockApps,
-    triggerAppLaunch,
-    handleSetopboxDirectLaunch,
-    syncInstalledAndroidApps,
-  ]);
+  }, [navState, activeModal, dockApps, triggerAppLaunch, syncInstalledAndroidApps]);
 
   // Back Button Action Handler
   const handleRemoteBack = useCallback(() => {
-    if (
-      typeof document !== 'undefined' &&
-      (document.fullscreenElement ||
-        document.querySelector('[data-kptv-fullscreen="true"]'))
-    ) {
-      return;
-    }
     soundFx.playBack();
-    if (showDefaultLauncherPrompt) {
-      handleDismissDefaultLauncherPrompt();
-      return;
-    }
     if (activeModal !== 'none') {
       setActiveModal('none');
-      setCurrentScreen('home');
       return;
     }
-    setCurrentScreen('home');
-    setNavState(prev => ({ ...prev, zone: 'cards', cardIndex: 0 }));
-  }, [activeModal, showDefaultLauncherPrompt, handleDismissDefaultLauncherPrompt]);
+    setNavState({ zone: 'dock', dockIndex: 0, headerIndex: 0 });
+  }, [activeModal]);
 
   // Home Button Action Handler
   const handleRemoteHome = useCallback(() => {
     soundFx.playSelect();
     setActiveModal('none');
-    setCurrentScreen('home');
     setNavState({
-      zone: 'cards',
-      sidebarIndex: 0,
-      cardIndex: 0,
+      zone: 'dock',
       dockIndex: 0,
       headerIndex: 0,
     });
@@ -611,12 +464,6 @@ export default function App() {
           e.preventDefault();
           setActiveModal('settings');
           break;
-        case 'MediaPlayPause':
-          e.preventDefault();
-          if (activeModal === 'none') {
-            setActiveModal('onlineplayer');
-          }
-          break;
         default:
           break;
       }
@@ -624,7 +471,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeModal, handleDpadMove, handleRemoteEnter, handleRemoteBack, handleRemoteHome]);
+  }, [handleDpadMove, handleRemoteEnter, handleRemoteBack, handleRemoteHome]);
 
   // Toggle Pin/Unpin from Home Dock
   const handleToggleDockPin = (appId: string) => {
@@ -645,6 +492,20 @@ export default function App() {
     );
   };
 
+  // Add Custom App Shortcut
+  const handleAddCustomApp = (newApp: AppShortcut) => {
+    soundFx.playSelect();
+    setApps(prev => {
+      const maxOrder = Math.max(0, ...prev.filter(a => a.inDock).map(a => a.dockOrder));
+      const prepared: AppShortcut = {
+        ...newApp,
+        dockOrder: newApp.inDock ? maxOrder + 1 : 99,
+      };
+      return [...prev, prepared];
+    });
+    showTvToast(`Added ${newApp.name} to launcher`);
+  };
+
   // Compute proportional 16:9 landscape TV stage dimensions
   const scale =
     viewport.width < viewport.height
@@ -654,7 +515,7 @@ export default function App() {
   const stageHeight = Math.max(BASE_TV_HEIGHT, Math.round(viewport.height / scale));
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#030712] select-none">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#0a2558] select-none">
       <div
         style={{
           width: `${stageWidth}px`,
@@ -662,7 +523,7 @@ export default function App() {
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
         }}
-        className="relative overflow-hidden flex flex-col justify-between bg-[#030712] select-none"
+        className="relative overflow-hidden flex flex-col justify-between bg-[#0a2558] select-none"
       >
         {/* High-Performance Hardware-Accelerated Dynamic Wallpaper */}
         <DynamicWallpaper
@@ -672,183 +533,70 @@ export default function App() {
 
         {/* Non-Intrusive TV Status Toast */}
         {tvToast && (
-          <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-slate-950/95 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold shadow-[0_0_25px_rgba(6,182,212,0.4)]">
+          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-slate-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold shadow-[0_0_25px_rgba(250,204,21,0.45)]">
             {tvToast}
           </div>
         )}
 
-        {/* Top Header */}
+        {/* Top-Right Icons (Wi-Fi | Settings) & Left Hero Clock + Date */}
         <Header
           clockFormat={settings.clockFormat}
           showDate={settings.showDate}
           dateFormat={settings.dateFormat}
-          showWeatherWidget={settings.showWeatherWidget}
-          showQuickStatusBar={settings.showQuickStatusBar}
-          weatherLocation={settings.weatherLocation}
-          temperatureUnit={settings.temperatureUnit}
           focusedZone={navState.zone}
           headerIndex={navState.headerIndex}
-          onSelectWallpaper={() => setActiveModal('wallpaper')}
-          onSelectWifi={() => setActiveModal('wifi')}
-          onSelectSettings={() => setActiveModal('settings')}
-          onSelectNotifications={() => setActiveModal('notifications')}
+          onSelectWifi={() => {
+            soundFx.playSelect();
+            setActiveModal('wifi');
+          }}
+          onSelectSettings={() => {
+            soundFx.playSelect();
+            setActiveModal('settings');
+          }}
         />
 
-        {/* Main Body: Left Sidebar + 3 Hero Cards */}
-        <div className="relative z-10 flex-1 flex items-center px-8 space-x-6 overflow-hidden">
-          {/* Vertical Navigation Sidebar */}
-          <Sidebar
-            currentScreen={currentScreen}
-            isFocusedZone={navState.zone === 'sidebar'}
-            focusedIndex={navState.sidebarIndex}
-            onSelectScreen={screen => {
-              soundFx.playSelect();
-              setCurrentScreen(screen);
-              if (screen === 'apps') {
-                syncInstalledAndroidApps();
-                setActiveModal('apps');
-              }
-              if (screen === 'settings') setActiveModal('settings');
-              if (screen === 'about') setActiveModal('about');
-            }}
-          />
-
-          {/* 3 Main Hero Cards in 16:9 TV landscape row */}
-          <main className="flex-1 flex items-center space-x-6 py-2 overflow-hidden">
-            {/* Card 1: Link Player (Online Stream Player) */}
-            <LiveTvCard
-              isFocused={navState.zone === 'cards' && navState.cardIndex === 0}
-              onSelect={() => {
-                soundFx.playSelect();
-                setActiveModal('onlineplayer');
-              }}
-            />
-
-            {/* Card 2: Setopbox (Opens selected HDMI/AV source immediately on click/Enter) */}
-            <SetopboxCard
-              isFocused={navState.zone === 'cards' && navState.cardIndex === 1}
-              selectedPort={settings.defaultSetopboxPort}
-              onSelect={() => handleSetopboxDirectLaunch()}
-              onQuickSwitchPort={port => handleSetopboxDirectLaunch(port)}
-              onConfigureSource={() => {
-                soundFx.playSelect();
-                setActiveModal('setopbox');
-              }}
-            />
-
-            {/* Card 3: Live Cricket Score */}
-            <CricketScoreCard
-              match={activeCricketMatch}
-              serviceStatus={cricketStatus}
-              errorMessage={cricketError}
-              lastUpdated={cricketLastUpdated}
-              isFocused={navState.zone === 'cards' && navState.cardIndex === 2}
-              onSelect={() => {
-                soundFx.playSelect();
-                setActiveModal('cricket');
-              }}
-            />
-          </main>
-        </div>
-
-        {/* Bottom Application Dock */}
+        {/* Unified Bottom Application Dock Bar */}
         <BottomDock
           dockApps={dockApps}
           focusedIndex={navState.dockIndex}
           isFocusedZone={navState.zone === 'dock'}
-          onLaunchApp={triggerAppLaunch}
+          onSelectHome={() => {
+            soundFx.playSelect();
+            setNavState({ zone: 'dock', dockIndex: 0, headerIndex: 0 });
+          }}
+          onLaunchApp={app => {
+            const idx = dockApps.findIndex(a => a.id === app.id);
+            if (idx !== -1) {
+              setNavState({ zone: 'dock', dockIndex: idx + 1, headerIndex: 0 });
+            }
+            triggerAppLaunch(app);
+          }}
           onOpenMoreApps={() => {
             soundFx.playSelect();
+            setNavState({ zone: 'dock', dockIndex: dockApps.length + 1, headerIndex: 0 });
             syncInstalledAndroidApps();
             setActiveModal('apps');
           }}
+          onOpenAddApp={() => {
+            soundFx.playSelect();
+            setNavState({ zone: 'dock', dockIndex: dockApps.length + 2, headerIndex: 0 });
+            syncInstalledAndroidApps();
+            setActiveModal('add-app');
+          }}
         />
 
-        {/* First-Time Default Home Launcher Setup Prompt Modal */}
-        {showDefaultLauncherPrompt && activeModal === 'none' && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xl p-6 select-none">
-            <div className="w-full max-w-md rounded-3xl bg-slate-900/95 border border-cyan-400/40 shadow-[0_0_50px_rgba(6,182,212,0.4)] p-6 space-y-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white font-black text-base shadow-[0_0_20px_rgba(6,182,212,0.6)]">
-                  KP
-                </div>
-                <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-cyan-400">
-                    First-Time TV Setup
-                  </span>
-                  <h3 className="text-lg font-black text-white leading-tight">
-                    Use KP TV as Default Launcher?
-                  </h3>
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Set KP TV as your default Home Launcher so pressing the Home button on your TV remote always opens KP TV directly.
-              </p>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleDismissDefaultLauncherPrompt}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 focus:ring-2 focus:ring-cyan-400 text-xs font-bold cursor-pointer"
-                >
-                  Ask Later
-                </button>
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={handleSetAsDefaultLauncherNow}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white focus:ring-4 focus:ring-cyan-300 text-xs font-extrabold shadow-[0_0_20px_rgba(6,182,212,0.5)] cursor-pointer"
-                >
-                  Set as Default Launcher
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Modals & Screens */}
-        {activeModal === 'onlineplayer' && (
-          <OnlineLinkPlayerModal
-            initialUrl={onlinePlayerInitialUrl}
-            onClose={() => setActiveModal('none')}
-          />
-        )}
-
-        {activeModal === 'setopbox' && (
-          <SetopboxModal
-            defaultPort={settings.defaultSetopboxPort}
-            onSaveDefaultPort={port => setSettings(s => ({ ...s, defaultSetopboxPort: port }))}
-            onClose={() => setActiveModal('none')}
-          />
-        )}
-
-        {activeModal === 'cricket' && (
-          <CricketScoreModal
-            matches={cricketMatches}
-            currentMatch={activeCricketMatch}
-            serviceStatus={cricketStatus}
-            errorMessage={cricketError}
-            lastUpdated={cricketLastUpdated}
-            onSelectMatch={m => setActiveCricketMatch(m)}
-            onRefresh={refreshCricketScores}
-            onClose={() => setActiveModal('none')}
-          />
-        )}
-
-        {activeModal === 'apps' && (
+        {/* Modals */}
+        {(activeModal === 'apps' || activeModal === 'add-app') && (
           <AppDrawerModal
             allApps={apps}
-            onClose={() => {
-              setActiveModal('none');
-              setCurrentScreen('home');
-            }}
+            initialMode={activeModal === 'add-app' ? 'add' : 'browse'}
+            onClose={() => setActiveModal('none')}
             onLaunchApp={app => {
               setActiveModal('none');
-              setCurrentScreen('home');
               triggerAppLaunch(app);
             }}
             onToggleDockPin={handleToggleDockPin}
+            onAddCustomApp={handleAddCustomApp}
             onRefreshInstalledApps={syncInstalledAndroidApps}
           />
         )}
@@ -861,10 +609,7 @@ export default function App() {
             onReorderDockApp={handleReorderDockApp}
             onUpdateSettings={newS => setSettings(s => ({ ...s, ...newS }))}
             onOpenWallpaperStudio={() => setActiveModal('wallpaper')}
-            onClose={() => {
-              setActiveModal('none');
-              setCurrentScreen('home');
-            }}
+            onClose={() => setActiveModal('none')}
           />
         )}
 
@@ -891,20 +636,7 @@ export default function App() {
           />
         )}
 
-        {activeModal === 'about' && (
-          <AboutModal
-            onClose={() => {
-              setActiveModal('none');
-              setCurrentScreen('home');
-            }}
-          />
-        )}
-
         {activeModal === 'wifi' && <WifiModal onClose={() => setActiveModal('none')} />}
-
-        {activeModal === 'notifications' && (
-          <NotificationsModal onClose={() => setActiveModal('none')} />
-        )}
       </div>
     </div>
   );

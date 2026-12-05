@@ -149,10 +149,10 @@ test('handleSpatialDpad navigates across all 4 header items including wallpaper 
 test('INITIAL_APPS follows preferred dock order and preserves Netflix & Prime Video', () => {
   const dockApps = INITIAL_APPS.filter(a => a.inDock).sort((a, b) => a.dockOrder - b.dockOrder);
   assert.equal(dockApps.length, 4);
-  assert.equal(dockApps[0].id, 'netmirror');
-  assert.equal(dockApps[1].id, 'hotstar');
-  assert.equal(dockApps[2].id, 'youtube');
-  assert.equal(dockApps[3].id, 'airtel');
+  assert.equal(dockApps[0].id, 'youtube');
+  assert.equal(dockApps[1].id, 'netmirror');
+  assert.equal(dockApps[2].id, 'hotstar');
+  assert.equal(dockApps[3].id, 'prime');
 
   // Verify Netflix and Prime Video are preserved and never uninstalled
   assert.ok(INITIAL_APPS.some(a => a.id === 'netflix'));

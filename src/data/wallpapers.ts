@@ -1,3 +1,6 @@
+export const DEFAULT_WALLPAPER_ASSET_URL =
+  '/assets/aistudio/file_000000000a548208851e60f265c0ade9_c388eb83.png';
+
 export interface WallpaperPreset {
   id: string;
   name: string;
@@ -5,19 +8,37 @@ export interface WallpaperPreset {
   description: string;
   thumbnailGradient: string;
   accentColor: string;
-  renderMode: 'default-mountain' | 'aurora-borealis' | 'cyber-dusk' | 'deep-cosmos' | 'golden-lake' | 'oled-pure' | 'custom-image';
+  renderMode:
+    | 'default-mountain'
+    | 'alpine-sunset'
+    | 'aurora-borealis'
+    | 'cyber-dusk'
+    | 'deep-cosmos'
+    | 'golden-lake'
+    | 'oled-pure'
+    | 'custom-image';
   isDynamic: boolean;
 }
 
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'reference-mountain',
+    name: 'Hanuman Mountain Sunrise',
+    category: 'Landscape',
+    description: 'Serene mountain peak meditation at golden sunrise over misty valleys',
+    thumbnailGradient: 'linear-gradient(135deg, #1d70e8 0%, #fbbf24 55%, #ea580c 100%)',
+    accentColor: '#facc15',
+    renderMode: 'default-mountain',
+    isDynamic: true,
+  },
+  {
+    id: 'alpine-sunset',
     name: 'KP TV Alpine Sunset',
     category: 'Landscape',
-    description: 'Default signature mountain twilight with lake reflections and pine trees',
+    description: 'Mountain twilight with lake reflections and pine trees',
     thumbnailGradient: 'linear-gradient(135deg, #0d1b40 0%, #581c87 50%, #9333ea 100%)',
     accentColor: '#38bdf8',
-    renderMode: 'default-mountain',
+    renderMode: 'alpine-sunset',
     isDynamic: true,
   },
   {
