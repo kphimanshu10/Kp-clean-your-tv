@@ -377,10 +377,29 @@ export default function App() {
         setActiveModal('add-app');
       }
     } else if (navState.zone === 'header') {
-      if (navState.headerIndex === 0) setActiveModal('wifi');
-      else setActiveModal('settings');
+      if (navState.headerIndex === 0) {
+        if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
+          const opened = window.AndroidTvBridge.openWifiSettings();
+          if (opened) {
+            showTvToast('Opening Direct Device Network Settings...');
+            return;
+          }
+        }
+        showTvToast('Opening Device Network Settings...');
+        setActiveModal('wifi');
+      } else {
+        if (typeof window !== 'undefined' && window.AndroidTvBridge?.openSystemSettings) {
+          const opened = window.AndroidTvBridge.openSystemSettings();
+          if (opened) {
+            showTvToast('Opening Direct Device Settings...');
+            return;
+          }
+        }
+        showTvToast('Opening Device Settings...');
+        setActiveModal('settings');
+      }
     }
-  }, [navState, activeModal, dockApps, triggerAppLaunch, syncInstalledAndroidApps]);
+  }, [navState, activeModal, dockApps, triggerAppLaunch, syncInstalledAndroidApps, showTvToast]);
 
   // Back Button Action Handler
   const handleRemoteBack = useCallback(() => {
@@ -547,10 +566,26 @@ export default function App() {
           headerIndex={navState.headerIndex}
           onSelectWifi={() => {
             soundFx.playSelect();
+            if (typeof window !== 'undefined' && window.AndroidTvBridge?.openWifiSettings) {
+              const opened = window.AndroidTvBridge.openWifiSettings();
+              if (opened) {
+                showTvToast('Opening Direct Device Network Settings...');
+                return;
+              }
+            }
+            showTvToast('Opening Device Network Settings...');
             setActiveModal('wifi');
           }}
           onSelectSettings={() => {
             soundFx.playSelect();
+            if (typeof window !== 'undefined' && window.AndroidTvBridge?.openSystemSettings) {
+              const opened = window.AndroidTvBridge.openSystemSettings();
+              if (opened) {
+                showTvToast('Opening Direct Device Settings...');
+                return;
+              }
+            }
+            showTvToast('Opening Device Settings...');
             setActiveModal('settings');
           }}
         />

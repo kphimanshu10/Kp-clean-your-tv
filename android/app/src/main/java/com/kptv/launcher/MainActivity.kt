@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -19,9 +18,9 @@ import java.net.URLDecoder
 import java.util.UUID
 
 /**
- * KP TV – Smart TV Launcher MainActivity (v3.1.0, Build 11).
+ * KP TV – Smart TV Launcher MainActivity (v3.2.0, Build 12).
  * Engineered specifically for Iconic SMART_TV (Android 9.0, 512MB RAM, 4Core Mali-G31MP2, Cloud TV OS).
- * Renders the KP TV Neon Glassmorphism interface 100% natively in Android hardware-accelerated Views
+ * Renders the KP TV Hanuman Mountain Sunrise launcher 100% natively in Android hardware-accelerated Views
  * (< 10 MB RAM, instant 0ms startup, zero WebView blank-screen issues).
  */
 class MainActivity : Activity() {
@@ -36,7 +35,7 @@ class MainActivity : Activity() {
     private var qrServerSocket: ServerSocket? = null
 
     companion object {
-        private const val APP_VERSION = "3.1.0"
+        private const val APP_VERSION = "3.2.0"
         private const val QR_SERVER_PORT = 8765
         private const val REQ_CODE_DEFAULT_HOME = 4010
         private const val PREFS_NAME = "kptv_launcher_prefs"
@@ -121,7 +120,6 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_FIRST_RUN_HOME_ASKED, true).apply()
 
-        // 1. Android 10+ (API 29+) Official RoleManager HOME role dialog via reflection
         if (Build.VERSION.SDK_INT >= 29) {
             try {
                 val roleMgrClass = Class.forName("android.app.role.RoleManager")
@@ -144,7 +142,6 @@ class MainActivity : Activity() {
             }
         }
 
-        // 2. Android System Home App Settings screen (Android 9 / Cloud TV OS)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 val homeSettingsIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
@@ -158,7 +155,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         }
 
-        // 3. Fallback: Explicit HOME intent chooser so user can pick "KP TV" -> "Always"
         return try {
             val homeChooser = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
@@ -171,37 +167,87 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Directly opens the TV's native Device Settings screen across Android TV, Iconic TV,
+     * Cloud TV OS, MStar, DroidLogic, and standard AOSP firmware.
+     */
     fun openNativeSystemSettings(): Boolean {
-        return try {
-            val intent = Intent(Settings.ACTION_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val candidateIntents = listOf(
+            Intent(Settings.ACTION_SETTINGS),
+            Intent().apply {
+                component = ComponentName("com.android.tv.settings", "com.android.tv.settings.MainSettings")
+            },
+            Intent().apply {
+                component = ComponentName("com.android.settings", "com.android.settings.Settings")
+            },
+            Intent().apply {
+                component = ComponentName("com.mstar.tv.settings", "com.mstar.tv.settings.MainSettings")
+            },
+            Intent().apply {
+                component = ComponentName("com.droidlogic.tv.settings", "com.droidlogic.tv.settings.MainSettings")
             }
-            startActivity(intent)
-            true
-        } catch (_: Exception) {
+        )
+
+        for (candidate in candidateIntents) {
             try {
-                val tvSettings = Intent().apply {
-                    component = ComponentName("com.android.tv.settings", "com.android.tv.settings.MainSettings")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                startActivity(tvSettings)
-                true
+                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(candidate)
+                return true
             } catch (_: Exception) {
+            }
+        }
+
+        // Dynamic scan for any installed system Settings package on Cloud TV OS
+        return try {
+            val allApps = appsRepo.getAllInstalledApps(includeDefaultPresetsIfMissing = false)
+            val settingsApp = allApps.firstOrNull { app ->
+                app.packageName.contains("settings", ignoreCase = true) ||
+                    app.label.equals("Settings", ignoreCase = true) ||
+                    app.label.equals("System Settings", ignoreCase = true)
+            }
+            if (settingsApp != null) {
+                appsRepo.launchApp(settingsApp)
+            } else {
                 false
             }
+        } catch (_: Exception) {
+            false
         }
     }
 
+    /**
+     * Directly opens the TV's native Device Network / Wi-Fi Settings screen across Android TV,
+     * Iconic TV, Cloud TV OS, MStar, DroidLogic, and standard AOSP firmware.
+     */
     fun openNativeWifiSettings(): Boolean {
-        return try {
-            val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val candidateIntents = listOf(
+            Intent(Settings.ACTION_WIFI_SETTINGS),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent().apply {
+                component = ComponentName(
+                    "com.android.tv.settings",
+                    "com.android.tv.settings.connectivity.NetworkActivity"
+                )
+            },
+            Intent().apply {
+                component = ComponentName(
+                    "com.android.tv.settings",
+                    "com.android.tv.settings.network.NetworkActivity"
+                )
+            },
+            Intent("android.settings.NETWORK_OPERATOR_SETTINGS")
+        )
+
+        for (candidate in candidateIntents) {
+            try {
+                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(candidate)
+                return true
+            } catch (_: Exception) {
             }
-            startActivity(intent)
-            true
-        } catch (_: Exception) {
-            openNativeSystemSettings()
         }
+
+        return openNativeSystemSettings()
     }
 
     override fun onResume() {
@@ -210,6 +256,7 @@ class MainActivity : Activity() {
         if (::nativeLauncherView.isInitialized) {
             nativeLauncherView.refreshDefaultHomeBannerVisibility()
             nativeLauncherView.populateDockApps()
+            nativeLauncherView.updateClockAndStatus()
         }
     }
 
@@ -236,7 +283,6 @@ class MainActivity : Activity() {
                         nativeLauncherView.closeOverlay()
                         return true
                     }
-                    // As a TV Home Launcher, pressing Back on the home screen stays on the home screen
                     return true
                 }
                 KeyEvent.KEYCODE_MENU -> {

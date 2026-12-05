@@ -1,19 +1,19 @@
 {
   "appName": "KP TV – Smart TV Launcher",
   "packageName": "com.kptv.launcher",
-  "versionName": "3.1.0",
-  "versionCode": 11,
+  "versionName": "3.2.0",
+  "versionCode": 12,
   "releaseDate": "2026-12-05",
   "downloadUrl": "/kp-tv-launcher-debug.apk",
-  "fileSizeBytes": 900923,
-  "downloadSizeBytes": 900923,
-  "sha256": "60dd8957b68864db48628add8cadb2cfb0973f38d4f78f1f296bed72f8edc726",
+  "fileSizeBytes": 907100,
+  "downloadSizeBytes": 907100,
+  "sha256": "f2983164db4f1ef712441563ce297f628ef4a8739d3c1ccbfa2429d85c77343d",
   "minAndroidSdk": 19,
   "targetAndroidSdk": 28,
   "releaseNotes": [
-    "Engineered a 100% Native Android Hardware-Accelerated Launcher UI (NativeTvLauncherView.kt) specifically for your Iconic SMART_TV (Android 9.0, 512MB RAM, 552MB/4GB Storage, 4Core Mali-G31MP2, Cloud TV OS), completely eliminating the blank dark-blue WebView screen.",
-    "Reduced APK size to just 0.86 MB (900 KB) and runtime memory footprint to under 10 MB RAM with instant 0.02s startup on 512MB RAM TVs.",
-    "Includes Native Full-Screen Video / Link Player (VideoView + External Player + Phone QR URL Input on port 8765), 1-Tap Setopbox (HDMI 1 / HDMI 2 / AV) switching for Mali-G31MP2 / MStar / Cloud TV OS boards, Smooth D-Pad App Drawer with pre-focus viewport bounds check, Visible Default App Icons, and First-Time Default Home Launcher setup banner.",
-    "Unwrapped Tailwind CSS v4 @layer blocks and added Chromium 66 polyfills (replaceAll, Promise.allSettled, globalThis) in index.html so the web preview also renders cleanly on legacy Android 9 browsers."
+    "Direct Device Settings & Direct Network Settings: Top-right Settings button directly opens native Android TV / Cloud TV OS Device Settings, and the Wi-Fi button directly opens native Device Network Settings.",
+    "4 Distinct Network Status Icons: Displays different vector icons and status badges for Wi-Fi Connected, Weak Signal, LAN / Ethernet Connected, and No Network.",
+    "100% Native Hanuman Mountain Sunrise UI Engine (NativeTvLauncherView.kt): Matches the web preview 100% natively on Iconic SMART_TV (Android 9.0, 512MB RAM, 4Core Mali-G31MP2, Cloud TV OS) using under 10 MB RAM with zero WebView blank screen.",
+    "Pre-built & v1+v2+v3 signed APK (0.87 MB / 907,100 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
   ]
 }

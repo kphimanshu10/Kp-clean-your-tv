@@ -25,7 +25,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * Discovers real installed launchable applications on Iconic TV / Android 9 Cloud TV OS
- * and guarantees every default & installed app has a crisp, visible icon.
+ * and guarantees every default & installed app has a crisp, visible icon matching the reference dock.
  */
 class InstalledAppsRepository(private val context: Context) {
 
@@ -44,24 +44,6 @@ class InstalledAppsRepository(private val context: Context) {
     companion object {
         val DEFAULT_DOCK_PRESETS = listOf(
             DefaultAppPreset(
-                id = "netmirror",
-                label = "NetMirror",
-                candidatePackages = listOf("com.netmirror.app", "com.netmirror.tv", "com.netmirror"),
-                webFallbackUrl = "https://netmirror.app",
-                startColor = Color.parseColor("#0284C7"),
-                endColor = Color.parseColor("#1E3A8A"),
-                badgeText = "NM"
-            ),
-            DefaultAppPreset(
-                id = "hotstar",
-                label = "JioHotstar",
-                candidatePackages = listOf("in.startv.hotstar.dplus", "in.startv.hotstar", "com.hotstar.tv"),
-                webFallbackUrl = "https://www.hotstar.com",
-                startColor = Color.parseColor("#1D4ED8"),
-                endColor = Color.parseColor("#0F172A"),
-                badgeText = "HS"
-            ),
-            DefaultAppPreset(
                 id = "youtube",
                 label = "YouTube",
                 candidatePackages = listOf(
@@ -72,36 +54,62 @@ class InstalledAppsRepository(private val context: Context) {
                     "com.liskovsoft.smarttubetv"
                 ),
                 webFallbackUrl = "https://www.youtube.com/tv",
-                startColor = Color.parseColor("#DC2626"),
-                endColor = Color.parseColor("#7F1D1D"),
-                badgeText = "▶"
+                startColor = Color.parseColor("#FF0000"),
+                endColor = Color.parseColor("#CC0000"),
+                badgeText = "YT"
             ),
             DefaultAppPreset(
-                id = "airtel",
-                label = "Airtel TV",
-                candidatePackages = listOf("com.airtel.tv", "com.airtel.xstream", "tv.airtel.xstream"),
-                webFallbackUrl = "https://www.airtelxstream.in",
-                startColor = Color.parseColor("#E11D48"),
-                endColor = Color.parseColor("#881337"),
-                badgeText = "AX"
-            ),
-            DefaultAppPreset(
-                id = "netflix",
-                label = "Netflix",
-                candidatePackages = listOf("com.netflix.ninja", "com.netflix.mediaclient"),
-                webFallbackUrl = "https://www.netflix.com",
-                startColor = Color.parseColor("#B91C1C"),
-                endColor = Color.parseColor("#111827"),
+                id = "netmirror",
+                label = "Net Mirror TV",
+                candidatePackages = listOf(
+                    "com.netmirror.app",
+                    "com.netmirror.tv",
+                    "com.netmirror",
+                    "com.netflix.ninja",
+                    "com.netflix.mediaclient"
+                ),
+                webFallbackUrl = "https://netmirror.app",
+                startColor = Color.parseColor("#0A0A0D"),
+                endColor = Color.parseColor("#050507"),
                 badgeText = "N"
+            ),
+            DefaultAppPreset(
+                id = "hotstar",
+                label = "Hotstar",
+                candidatePackages = listOf(
+                    "in.startv.hotstar.dplus",
+                    "in.startv.hotstar",
+                    "com.hotstar.tv"
+                ),
+                webFallbackUrl = "https://www.hotstar.com",
+                startColor = Color.parseColor("#071342"),
+                endColor = Color.parseColor("#050D33"),
+                badgeText = "HS"
             ),
             DefaultAppPreset(
                 id = "prime",
                 label = "Prime Video",
-                candidatePackages = listOf("com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient"),
+                candidatePackages = listOf(
+                    "com.amazon.amazonvideo.livingroom",
+                    "com.amazon.avod.thirdpartyclient"
+                ),
                 webFallbackUrl = "https://www.primevideo.com",
-                startColor = Color.parseColor("#0EA5E9"),
-                endColor = Color.parseColor("#0C4A6E"),
+                startColor = Color.parseColor("#00A8E1"),
+                endColor = Color.parseColor("#0284C7"),
                 badgeText = "PV"
+            ),
+            DefaultAppPreset(
+                id = "airtel",
+                label = "Airtel TV",
+                candidatePackages = listOf(
+                    "com.airtel.tv",
+                    "com.airtel.xstream",
+                    "tv.airtel.xstream"
+                ),
+                webFallbackUrl = "https://www.airtelxstream.in",
+                startColor = Color.parseColor("#E11D48"),
+                endColor = Color.parseColor("#881337"),
+                badgeText = "AX"
             )
         )
 
@@ -137,7 +145,7 @@ class InstalledAppsRepository(private val context: Context) {
             val isPinned = if (orderedPinnedList != null) {
                 orderedPinnedList.contains(pkg)
             } else {
-                priority < 10
+                priority < 4
             }
 
             val effectiveOrder = if (orderedPinnedList != null && orderedPinnedList.contains(pkg)) {
@@ -174,14 +182,14 @@ class InstalledAppsRepository(private val context: Context) {
                     packageName = pkg,
                     activityName = launchIntent.component?.className,
                     icon = icon,
-                    isPinnedToDock = priority < 10,
+                    isPinnedToDock = priority < 4,
                     dockPriority = priority
                 )
             }
         } catch (_: Exception) {
         }
 
-        // Ensure default dock presets are always visible with crisp custom icons even if not yet installed on the TV
+        // Ensure default dock presets are always visible with crisp custom icons matching the reference layout
         if (includeDefaultPresetsIfMissing) {
             DEFAULT_DOCK_PRESETS.forEachIndexed { index, preset ->
                 val alreadyFound = discovered.values.any { entry ->
@@ -195,12 +203,17 @@ class InstalledAppsRepository(private val context: Context) {
                         preset.startColor,
                         preset.endColor
                     )
+                    val isPinned = if (orderedPinnedList != null) {
+                        orderedPinnedList.contains(primaryPkg)
+                    } else {
+                        index < 4
+                    }
                     discovered[primaryPkg] = AppEntry(
                         label = preset.label,
                         packageName = primaryPkg,
                         activityName = null,
                         icon = customIcon,
-                        isPinnedToDock = index < 4,
+                        isPinnedToDock = isPinned,
                         dockPriority = index
                     )
                 }
@@ -213,47 +226,130 @@ class InstalledAppsRepository(private val context: Context) {
     }
 
     fun createBrandBadgeDrawable(badgeText: String, startColor: Int, endColor: Int): Drawable {
-        val size = 96
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val w = 136
+        val h = 104
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, 0f, size.toFloat(), size.toFloat(),
+                0f, 0f, 0f, h.toFloat(),
                 startColor, endColor, Shader.TileMode.CLAMP
             )
         }
-        val rect = RectF(4f, 4f, (size - 4).toFloat(), (size - 4).toFloat())
-        canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+        val rect = RectF(4f, 6f, (w - 4).toFloat(), (h - 6).toFloat())
+        canvas.drawRoundRect(rect, 26f, 26f, bgPaint)
 
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.5f
-            color = Color.argb(140, 255, 255, 255)
-        }
-        canvas.drawRoundRect(rect, 24f, 24f, borderPaint)
+        when (badgeText) {
+            "YT", "▶" -> {
+                val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.WHITE
+                }
+                val path = Path().apply {
+                    moveTo(54f, 34f)
+                    lineTo(90f, 52f)
+                    lineTo(54f, 70f)
+                    close()
+                }
+                canvas.drawPath(path, playPaint)
+            }
+            "N" -> {
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f
+                    color = Color.argb(60, 255, 255, 255)
+                }
+                canvas.drawRoundRect(rect, 26f, 26f, borderPaint)
 
-        if (badgeText == "▶") {
-            val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = Color.WHITE
+                val darkRed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor("#B1060F")
+                }
+                val brightRed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor("#E50914")
+                }
+                canvas.drawRect(49f, 22f, 60f, 82f, darkRed)
+                canvas.drawRect(76f, 22f, 87f, 82f, darkRed)
+                val ribbon = Path().apply {
+                    moveTo(49f, 22f)
+                    lineTo(60f, 22f)
+                    lineTo(87f, 82f)
+                    lineTo(76f, 82f)
+                    close()
+                }
+                canvas.drawPath(ribbon, brightRed)
             }
-            val path = Path().apply {
-                moveTo(36f, 26f)
-                lineTo(70f, 48f)
-                lineTo(36f, 70f)
-                close()
+            "HS" -> {
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f
+                    color = Color.argb(90, 96, 165, 250)
+                }
+                canvas.drawRoundRect(rect, 26f, 26f, borderPaint)
+
+                // Golden/cyan shooting star arc
+                val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4.5f
+                    strokeCap = Paint.Cap.ROUND
+                    color = Color.parseColor("#FACC15")
+                }
+                val arcRect = RectF(32f, 18f, 104f, 56f)
+                canvas.drawArc(arcRect, 195f, 145f, false, arcPaint)
+
+                val t1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 20f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val t2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 23f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText("Disney+", w / 2f, 56f, t1)
+                canvas.drawText("hotstar", w / 2f, 79f, t2)
             }
-            canvas.drawPath(path, playPaint)
-        } else {
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = if (badgeText.length <= 2) 34f else 26f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
+            "PV" -> {
+                val t1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 24f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText("prime", w / 2f, 44f, t1)
+                canvas.drawText("video", w / 2f, 67f, t1)
+
+                val smilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4.5f
+                    strokeCap = Paint.Cap.ROUND
+                    color = Color.WHITE
+                }
+                val smileRect = RectF(36f, 64f, 100f, 86f)
+                canvas.drawArc(smileRect, 20f, 140f, false, smilePaint)
             }
-            val yPos = (size / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
-            canvas.drawText(badgeText, size / 2f, yPos, textPaint)
+            else -> {
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.5f
+                    color = Color.argb(140, 255, 255, 255)
+                }
+                canvas.drawRoundRect(rect, 26f, 26f, borderPaint)
+
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = if (badgeText.length <= 2) 36f else 28f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val yPos = (h / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
+                canvas.drawText(badgeText, w / 2f, yPos, textPaint)
+            }
         }
 
         return BitmapDrawable(context.resources, bitmap)
@@ -359,7 +455,6 @@ class InstalledAppsRepository(private val context: Context) {
             return true
         }
 
-        // Check known alias groups (e.g. YouTube TV vs YouTube vs SmartTube, Hotstar TV vs Hotstar)
         val preset = DEFAULT_DOCK_PRESETS.firstOrNull { p ->
             p.id.equals(trimmed, ignoreCase = true) ||
                 p.candidatePackages.any { it.equals(trimmed, ignoreCase = true) }
@@ -374,7 +469,6 @@ class InstalledAppsRepository(private val context: Context) {
                     return true
                 }
             }
-            // Also check by label match on installed apps
             val labelMatch = allApps.firstOrNull {
                 it.label.contains(preset.label, ignoreCase = true) ||
                     it.label.contains(preset.id, ignoreCase = true)
@@ -388,7 +482,6 @@ class InstalledAppsRepository(private val context: Context) {
             return true
         }
 
-        // If a default preset app is not installed as an APK, open its web TV URL in the TV's browser
         if (preset != null) {
             return try {
                 val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(preset.webFallbackUrl)).apply {
@@ -431,12 +524,12 @@ class InstalledAppsRepository(private val context: Context) {
         val pinned = all.filter { it.isPinnedToDock }
             .sortedWith(compareBy<AppEntry> { it.dockPriority }.thenBy { it.label.lowercase() })
 
-        if (pinned.size >= 5) {
-            return pinned.take(5)
+        if (pinned.size >= 4) {
+            return pinned.take(4)
         }
 
         val remaining = all.filter { !it.isPinnedToDock }
-        return (pinned + remaining).take(5)
+        return (pinned + remaining).take(4)
     }
 
     fun toggleDockPin(packageName: String): Boolean {
@@ -448,7 +541,7 @@ class InstalledAppsRepository(private val context: Context) {
             currentDock.add(0, packageName)
             true
         }
-        savePinnedOrder(currentDock.take(5))
+        savePinnedOrder(currentDock.take(4))
         return nowPinned
     }
 
@@ -486,12 +579,11 @@ class InstalledAppsRepository(private val context: Context) {
             }
         }
         val lowerLabel = label.lowercase()
-        if (lowerLabel.contains("netmirror")) return 0
-        if (lowerLabel.contains("hotstar")) return 1
-        if (lowerLabel.contains("youtube") || lowerLabel.contains("smarttube")) return 2
-        if (lowerLabel.contains("airtel")) return 3
-        if (lowerLabel.contains("netflix")) return 4
-        if (lowerLabel.contains("prime")) return 5
+        if (lowerLabel.contains("youtube") || lowerLabel.contains("smarttube")) return 0
+        if (lowerLabel.contains("netmirror") || lowerLabel.contains("net mirror")) return 1
+        if (lowerLabel.contains("hotstar")) return 2
+        if (lowerLabel.contains("prime")) return 3
+        if (lowerLabel.contains("airtel")) return 4
         return 50
     }
 

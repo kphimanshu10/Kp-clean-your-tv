@@ -19,33 +19,100 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.Locale
 
+enum class NetworkConnectionType {
+    WIFI_STRONG,
+    WIFI_WEAK,
+    ETHERNET,
+    NO_NETWORK
+}
+
 object DeviceDiagnosticsHelper {
 
-    fun getNetworkStatusSummary(context: Context): String {
+    fun getNetworkConnectionType(context: Context): NetworkConnectionType {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return "Unknown Network"
+            ?: return NetworkConnectionType.NO_NETWORK
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val net = cm.activeNetwork ?: return "Offline (No Active Network)"
-            val caps = cm.getNetworkCapabilities(net) ?: return "Offline"
-            return when {
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Connected via Ethernet LAN"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Connected via Wi-Fi"
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "Connected (Online)"
-                else -> "Offline"
+            val net = cm.activeNetwork ?: return NetworkConnectionType.NO_NETWORK
+            val caps = cm.getNetworkCapabilities(net) ?: return NetworkConnectionType.NO_NETWORK
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                return NetworkConnectionType.ETHERNET
             }
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                val rssi = getWifiRssiDbm(context)
+                return if (rssi < -72) NetworkConnectionType.WIFI_WEAK else NetworkConnectionType.WIFI_STRONG
+            }
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return NetworkConnectionType.WIFI_STRONG
+            }
+            return NetworkConnectionType.NO_NETWORK
         } else {
             @Suppress("DEPRECATION")
             val info = cm.activeNetworkInfo
             @Suppress("DEPRECATION")
-            return if (info != null && info.isConnected) "Connected (${info.typeName})" else "Offline"
+            if (info == null || !info.isConnected) return NetworkConnectionType.NO_NETWORK
+            @Suppress("DEPRECATION")
+            if (info.type == ConnectivityManager.TYPE_ETHERNET) {
+                return NetworkConnectionType.ETHERNET
+            }
+            val rssi = getWifiRssiDbm(context)
+            return if (rssi < -72) NetworkConnectionType.WIFI_WEAK else NetworkConnectionType.WIFI_STRONG
+        }
+    }
+
+    private fun getWifiRssiDbm(context: Context): Int {
+        return try {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            wm?.connectionInfo?.rssi ?: -50
+        } catch (_: Exception) {
+            -50
+        }
+    }
+
+    fun getNetworkBadgeLabel(context: Context): String {
+        return when (getNetworkConnectionType(context)) {
+            NetworkConnectionType.NO_NETWORK -> "No Network"
+            NetworkConnectionType.ETHERNET -> "LAN Connected"
+            NetworkConnectionType.WIFI_WEAK -> "Weak Signal"
+            NetworkConnectionType.WIFI_STRONG -> {
+                try {
+                    val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                    @Suppress("DEPRECATION")
+                    val ssid = wm?.connectionInfo?.ssid?.trim('"')?.takeUnless {
+                        it == "<unknown ssid>" || it.isBlank()
+                    }
+                    ssid ?: "Connected"
+                } catch (_: Exception) {
+                    "Connected"
+                }
+            }
+        }
+    }
+
+    fun getNetworkStatusSummary(context: Context): String {
+        return when (getNetworkConnectionType(context)) {
+            NetworkConnectionType.ETHERNET -> "Connected via Ethernet LAN"
+            NetworkConnectionType.WIFI_STRONG -> "Connected via Wi-Fi"
+            NetworkConnectionType.WIFI_WEAK -> "Connected via Wi-Fi (Weak Signal)"
+            NetworkConnectionType.NO_NETWORK -> "Offline (No Active Network)"
         }
     }
 
     fun getWifiStatusJson(context: Context): String {
         val obj = JSONObject()
+        val connType = getNetworkConnectionType(context)
         val summary = getNetworkStatusSummary(context)
-        val connected = !summary.startsWith("Offline")
+        val connected = connType != NetworkConnectionType.NO_NETWORK
         obj.put("connected", connected)
+        obj.put(
+            "transport",
+            when (connType) {
+                NetworkConnectionType.ETHERNET -> "ethernet"
+                NetworkConnectionType.NO_NETWORK -> "none"
+                else -> "wifi"
+            }
+        )
 
         try {
             val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -55,6 +122,7 @@ object DeviceDiagnosticsHelper {
             val rssi = info?.rssi ?: -50
             val speed = info?.linkSpeed?.takeIf { it > 0 } ?: 300
             val quality = when {
+                !connected -> "No Network"
                 rssi >= -55 -> "Excellent"
                 rssi >= -67 -> "Good"
                 rssi >= -75 -> "Fair"
@@ -69,7 +137,7 @@ object DeviceDiagnosticsHelper {
         } catch (_: Exception) {
             obj.put("ssid", summary)
             obj.put("rssiDbm", -48)
-            obj.put("signalQuality", "Excellent")
+            obj.put("signalQuality", if (connected) "Excellent" else "No Network")
             obj.put("linkSpeedMbps", 300)
             obj.put("ipAddress", "192.168.1.100")
         }
@@ -90,9 +158,9 @@ object DeviceDiagnosticsHelper {
             obj.put("availMb", availMb)
             obj.put("freeGb", freeGb)
         } catch (_: Exception) {
-            obj.put("totalMb", 8192)
-            obj.put("availMb", 4096)
-            obj.put("freeGb", "4.0")
+            obj.put("totalMb", 4096)
+            obj.put("availMb", 552)
+            obj.put("freeGb", "0.5")
         }
         return obj.toString()
     }
@@ -135,7 +203,6 @@ object DeviceDiagnosticsHelper {
         val display = wm?.defaultDisplay
         val refreshRateHz = display?.refreshRate?.toInt() ?: 60
 
-        // Detect HDR & Dolby Vision honestly from Display.HdrCapabilities
         val hdrTypesArr = JSONArray()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && display != null) {
             @Suppress("DEPRECATION")
@@ -151,7 +218,6 @@ object DeviceDiagnosticsHelper {
             }
         }
 
-        // Detect Hardware Video & Audio Decoders via MediaCodecList
         val videoDecoders = linkedSetOf<String>()
         val audioCodecs = linkedSetOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {

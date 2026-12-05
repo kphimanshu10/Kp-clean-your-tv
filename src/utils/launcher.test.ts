@@ -251,6 +251,7 @@ test('Android project generator includes all required Gradle Wrapper, Manifest, 
     'app/proguard-rules.pro',
     'app/src/main/AndroidManifest.xml',
     'app/src/main/java/com/kptv/launcher/MainActivity.kt',
+    'app/src/main/java/com/kptv/launcher/NativeTvLauncherView.kt',
     'app/src/main/java/com/kptv/launcher/AppEntry.kt',
     'app/src/main/java/com/kptv/launcher/InstalledAppsRepository.kt',
     'app/src/main/java/com/kptv/launcher/CricketScoreService.kt',
@@ -293,28 +294,23 @@ test('Android project generator includes all required Gradle Wrapper, Manifest, 
   assert.ok(appBuildGradle.includes('enableV1Signing = true'));
   assert.ok(appBuildGradle.includes('enableV2Signing = true'));
 
-  // Verify MainActivity hosts secure fullscreen WebView with AndroidTvBridge
+  // Verify MainActivity hosts 100% Native Android UI (NativeTvLauncherView) for 512MB RAM Iconic TV
   const mainActivity = ANDROID_PROJECT_FILES['app/src/main/java/com/kptv/launcher/MainActivity.kt'];
-  assert.ok(mainActivity.includes('https://kptv.local/index.html'));
-  assert.ok(mainActivity.includes('allowFileAccess = false'));
-  assert.ok(mainActivity.includes('allowContentAccess = false'));
-  assert.ok(mainActivity.includes('textZoom = 100'));
-  assert.ok(mainActivity.includes('AndroidTvBridge'));
-  assert.ok(mainActivity.includes('getCompatibilityReportJson'));
-  assert.ok(mainActivity.includes('verifyAndInstallApkUrl'));
-  assert.ok(mainActivity.includes('getQrSessionInfoJson'));
+  assert.ok(mainActivity.includes('NativeTvLauncherView'));
+  assert.ok(mainActivity.includes('checkIsDefaultHomeLauncher'));
+  assert.ok(mainActivity.includes('requestSetDefaultHomeLauncher'));
+  assert.ok(mainActivity.includes('startLocalIptvQrServer'));
+  assert.ok(mainActivity.includes('openNativeSystemSettings'));
 
-  const layoutXml = ANDROID_PROJECT_FILES['app/src/main/res/layout/activity_main.xml'];
-  assert.ok(layoutXml.includes('android.webkit.WebView'));
-  assert.ok(layoutXml.includes('@+id/kp_tv_webview'));
+  const nativeLauncherView = ANDROID_PROJECT_FILES['app/src/main/java/com/kptv/launcher/NativeTvLauncherView.kt'];
+  assert.ok(nativeLauncherView.includes('showAppDrawerModal'));
+  assert.ok(nativeLauncherView.includes('smoothScrollTo'));
+  assert.ok(nativeLauncherView.includes('launchFullscreenVideoPlayer'));
+  assert.ok(nativeLauncherView.includes('triggerSetopboxSwitch'));
 
   // Verify SetopboxHelper uses TvContract passthrough URI for direct HDMI/AV source switching
   const setopboxHelper = ANDROID_PROJECT_FILES['app/src/main/java/com/kptv/launcher/SetopboxHelper.kt'];
   assert.ok(setopboxHelper.includes('buildChannelUriForPassthroughInput'));
-
-  // Verify MainActivity includes mobile QR IPTV paste server and openSystemSettings
-  assert.ok(mainActivity.includes('getIptvQrUrl'));
-  assert.ok(mainActivity.includes('openSystemSettings'));
 });
 
 
