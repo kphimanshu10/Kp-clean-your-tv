@@ -280,15 +280,18 @@ test('Android project generator includes all required Gradle Wrapper, Manifest, 
   assert.equal(jarBytes[0], 0x50);
   assert.equal(jarBytes[1], 0x4b);
 
-  // Verify AndroidManifest uses <queries> instead of QUERY_ALL_PACKAGES and sensorLandscape orientation
+  // Verify AndroidManifest avoids QUERY_ALL_PACKAGES and uses universal landscape orientation for Cloud TV OS
   const manifest = ANDROID_PROJECT_FILES['app/src/main/AndroidManifest.xml'];
   assert.ok(!manifest.includes('QUERY_ALL_PACKAGES'));
-  assert.ok(manifest.includes('<queries>'));
   assert.ok(manifest.includes('android.intent.category.LEANBACK_LAUNCHER'));
   assert.ok(manifest.includes('android.intent.category.HOME'));
-  assert.ok(manifest.includes('android:screenOrientation="sensorLandscape"'));
+  assert.ok(manifest.includes('android:screenOrientation="landscape"'));
   assert.ok(manifest.includes('android:hardwareAccelerated="true"'));
-  assert.ok(manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'));
+  const appBuildGradle = ANDROID_PROJECT_FILES['app/build.gradle.kts'];
+  assert.ok(appBuildGradle.includes('minSdk = 19'));
+  assert.ok(appBuildGradle.includes('targetSdk = 28'));
+  assert.ok(appBuildGradle.includes('enableV1Signing = true'));
+  assert.ok(appBuildGradle.includes('enableV2Signing = true'));
 
   // Verify MainActivity hosts secure fullscreen WebView with AndroidTvBridge
   const mainActivity = ANDROID_PROJECT_FILES['app/src/main/java/com/kptv/launcher/MainActivity.kt'];

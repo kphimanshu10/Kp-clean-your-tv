@@ -1,19 +1,19 @@
 {
   "appName": "KP TV – Smart TV Launcher",
   "packageName": "com.kptv.launcher",
-  "versionName": "2.9.0",
-  "versionCode": 9,
-  "releaseDate": "2026-11-28",
+  "versionName": "3.0.0",
+  "versionCode": 10,
+  "releaseDate": "2026-12-05",
   "downloadUrl": "/kp-tv-launcher-debug.apk",
-  "fileSizeBytes": 7554968,
-  "downloadSizeBytes": 7554968,
-  "sha256": "53304ec3752fd3803b5edf2b6381ad87458591a53a7392af9c5890bc6fa244b1",
-  "minAndroidSdk": 21,
-  "targetAndroidSdk": 34,
+  "fileSizeBytes": 1471130,
+  "downloadSizeBytes": 1471130,
+  "sha256": "45c3784fb98bced40cfc286eb40233f1a10ca6d28c78afae940e0b293000e065",
+  "minAndroidSdk": 19,
+  "targetAndroidSdk": 28,
   "releaseNotes": [
-    "Added automatic WebView disk-cache invalidation on version upgrades (LOAD_NO_CACHE + clearCache(true)) so newly installed APK updates always render immediately without serving cached assets.",
-    "Added first-time setup prompt to set KP TV as the device's default Home Launcher (using Android RoleManager.ROLE_HOME on Android 10+ and HOME intent chooser / Home Settings fallback), plus a Set as Default Launcher button in Settings.",
-    "Guaranteed default and installed app icons are always visible in the Bottom Dock and App Drawer with native https://kptv.local/app-icon/<packageName>.png streaming, 96x96 PNG data URLs, and automatic vector/brand icon badge fallbacks.",
-    "Enhanced AppDrawerModal D-pad focus management with pre-focus viewport bounds checking and smooth scrollTo animations."
+    "Engineered specifically for Iconic TV running Android 9 (API 28) with Cloud TV firmware / Cloud TV OS: configured targetSdk 28 (Android 9.0 Pie) and minSdk 19 (Android 4.4+) so resources.arsc uses standard compressed packaging without API 30+ alignment flags that Cloud TV OS installers reject.",
+    "Converted APK to a lightweight 1.40 MB Single-DEX Java 1.8 build (classes.dex only) signed with both v1 (JAR Signature) and v2 (APK Signature Scheme v2), removing multi-DEX and AndroidX CoreComponentFactory overhead.",
+    "Bundled raster PNG launcher icons (ic_launcher.png, ic_launcher_round.png, tv_banner.png) across mdpi/hdpi/xhdpi/xxhdpi and transpiled web bundle for Android 9 System WebView (Chromium 66 / es2017).",
+    "Preserved first-time Default Home Launcher prompt, visible default app icons in Dock and App Drawer, 1-tap Setopbox input switching, and Full Screen Link Player."
   ]
 }

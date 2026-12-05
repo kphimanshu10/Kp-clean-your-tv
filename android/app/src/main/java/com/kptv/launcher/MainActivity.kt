@@ -1,7 +1,7 @@
 package com.kptv.launcher
 
 import android.annotation.SuppressLint
-import android.app.role.RoleManager
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -22,13 +22,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.kptv.launcher.databinding.ActivityMainBinding
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.URLConnection
@@ -37,14 +33,13 @@ import java.util.UUID
 
 /**
  * KP TV – Smart TV Launcher MainActivity.
- * Renders the KP TV launcher interface in an edge-to-edge 16:9 landscape WebView
- * while bridging real Android TV / Cloud TV OS package discovery, app launching,
- * direct Setopbox HDMI/AV source switching, Universal QR URL Input LAN server,
- * Compatibility & Decoder inspection, OTA Update verification, and physical remote keys.
+ * Built on pure Android framework Activity (zero AndroidX/AppCompat/MultiDex overhead)
+ * for 100% compatibility with Android 9 (API 28) Iconic TV / Cloud TV firmware TV OS,
+ * AOSP TV boxes (API 19–34), and Android TV / Google TV devices.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
-    private lateinit var binding: ActivityMainBinding
+    private lateinit var webView: WebView
     private lateinit var appsRepo: InstalledAppsRepository
     private lateinit var cricketService: CricketScoreService
     @Volatile
@@ -59,8 +54,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val LOCAL_HOST = "kptv.local"
-        private const val APP_VERSION = "2.9.0"
-        private const val START_URL = "https://kptv.local/index.html?v=2.9.0-b9"
+        private const val APP_VERSION = "3.0.0"
+        private const val START_URL = "https://kptv.local/index.html?v=3.0.0-b10"
         private const val QR_SERVER_PORT = 8765
         private const val REQ_CODE_DEFAULT_HOME = 4010
         private const val PREFS_NAME = "kptv_launcher_prefs"
@@ -72,8 +67,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableImmersiveFullscreen()
 
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+        setContentView(R.layout.activity_main)
+        webView = findViewById(R.id.kp_tv_webview)
 
         appsRepo = InstalledAppsRepository(this)
         cricketService = CricketScoreService(this)
@@ -82,10 +77,10 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         clearWebViewCacheIfVersionChanged()
         if (savedInstanceState == null) {
-            binding.kpTvWebview.loadUrl(START_URL)
+            webView.loadUrl(START_URL)
             maybePromptDefaultHomeOnFirstRun()
         } else {
-            binding.kpTvWebview.restoreState(savedInstanceState)
+            webView.restoreState(savedInstanceState)
         }
     }
 
@@ -94,7 +89,7 @@ class MainActivity : AppCompatActivity() {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val prevVer = prefs.getString(KEY_LAST_WEBVIEW_VERSION, "")
             if (prevVer != APP_VERSION) {
-                binding.kpTvWebview.clearCache(true)
+                webView.clearCache(true)
                 prefs.edit().putString(KEY_LAST_WEBVIEW_VERSION, APP_VERSION).apply()
             }
         } catch (_: Exception) {
@@ -106,17 +101,23 @@ class MainActivity : AppCompatActivity() {
         val alreadyAsked = prefs.getBoolean(KEY_FIRST_RUN_HOME_ASKED, false)
         if (!alreadyAsked && !checkIsDefaultHomeLauncher()) {
             prefs.edit().putBoolean(KEY_FIRST_RUN_HOME_ASKED, true).apply()
-            // On Android 10+ (API 29+), RoleManager shows the native "Set KP TV as default Home app?" dialog
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // On Android 10+ (API 29+), invoke RoleManager via reflection so API 28 Cloud TV class verifier never fails
+            if (Build.VERSION.SDK_INT >= 29) {
                 try {
-                    val roleManager = getSystemService(RoleManager::class.java)
-                    if (roleManager != null &&
-                        roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
-                        !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
-                    ) {
-                        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                        @Suppress("DEPRECATION")
-                        startActivityForResult(intent, REQ_CODE_DEFAULT_HOME)
+                    val roleMgrClass = Class.forName("android.app.role.RoleManager")
+                    val roleManager = getSystemService(roleMgrClass)
+                    if (roleManager != null) {
+                        val isAvailable = roleMgrClass.getMethod("isRoleAvailable", String::class.java)
+                            .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                        val isHeld = roleMgrClass.getMethod("isRoleHeld", String::class.java)
+                            .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                        if (isAvailable && !isHeld) {
+                            val intent = roleMgrClass.getMethod("createRequestRoleIntent", String::class.java)
+                                .invoke(roleManager, "android.app.role.HOME") as? Intent
+                            if (intent != null) {
+                                startActivityForResult(intent, REQ_CODE_DEFAULT_HOME)
+                            }
+                        }
                     }
                 } catch (_: Exception) {
                 }
@@ -125,11 +126,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun checkIsDefaultHomeLauncher(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= 29) {
             try {
-                val roleManager = getSystemService(RoleManager::class.java)
-                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) return true
+                val roleMgrClass = Class.forName("android.app.role.RoleManager")
+                val roleManager = getSystemService(roleMgrClass)
+                if (roleManager != null) {
+                    val isAvailable = roleMgrClass.getMethod("isRoleAvailable", String::class.java)
+                        .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                    val isHeld = roleMgrClass.getMethod("isRoleHeld", String::class.java)
+                        .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                    if (isAvailable && isHeld) return true
                 }
             } catch (_: Exception) {
             }
@@ -153,31 +159,39 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_FIRST_RUN_HOME_ASKED, true).apply()
 
-        // 1. Android 10+ (API 29+) Official RoleManager HOME role dialog
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // 1. Android 10+ (API 29+) Official RoleManager HOME role dialog via reflection
+        if (Build.VERSION.SDK_INT >= 29) {
             try {
-                val roleManager = getSystemService(RoleManager::class.java)
-                if (roleManager != null &&
-                    roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
-                    !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
-                ) {
-                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                    @Suppress("DEPRECATION")
-                    startActivityForResult(intent, REQ_CODE_DEFAULT_HOME)
-                    return true
+                val roleMgrClass = Class.forName("android.app.role.RoleManager")
+                val roleManager = getSystemService(roleMgrClass)
+                if (roleManager != null) {
+                    val isAvailable = roleMgrClass.getMethod("isRoleAvailable", String::class.java)
+                        .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                    val isHeld = roleMgrClass.getMethod("isRoleHeld", String::class.java)
+                        .invoke(roleManager, "android.app.role.HOME") as? Boolean ?: false
+                    if (isAvailable && !isHeld) {
+                        val intent = roleMgrClass.getMethod("createRequestRoleIntent", String::class.java)
+                            .invoke(roleManager, "android.app.role.HOME") as? Intent
+                        if (intent != null) {
+                            startActivityForResult(intent, REQ_CODE_DEFAULT_HOME)
+                            return true
+                        }
+                    }
                 }
             } catch (_: Exception) {
             }
         }
 
-        // 2. Android System Home App Settings screen
+        // 2. Android System Home App Settings screen (Android 9 / Cloud TV OS)
         try {
-            val homeSettingsIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (homeSettingsIntent.resolveActivity(packageManager) != null) {
-                startActivity(homeSettingsIntent)
-                return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                val homeSettingsIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (homeSettingsIntent.resolveActivity(packageManager) != null) {
+                    startActivity(homeSettingsIntent)
+                    return true
+                }
             }
         } catch (_: Exception) {
         }
@@ -197,18 +211,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        binding.kpTvWebview.saveState(outState)
+        webView.saveState(outState)
     }
 
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()
-        binding.kpTvWebview.onResume()
-        binding.kpTvWebview.requestFocus()
+        webView.onResume()
+        webView.requestFocus()
     }
 
     override fun onPause() {
-        binding.kpTvWebview.onPause()
+        webView.onPause()
         super.onPause()
     }
 
@@ -216,7 +230,7 @@ class MainActivity : AppCompatActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             enableImmersiveFullscreen()
-            binding.kpTvWebview.requestFocus()
+            webView.requestFocus()
         }
     }
 
@@ -225,8 +239,8 @@ class MainActivity : AppCompatActivity() {
             qrServerSocket?.close()
         } catch (_: Exception) {
         }
-        binding.kpTvWebview.stopLoading()
-        binding.kpTvWebview.destroy()
+        webView.stopLoading()
+        webView.destroy()
         super.onDestroy()
     }
 
@@ -265,12 +279,11 @@ class MainActivity : AppCompatActivity() {
                                 } else {
                                     bodyStr.trim()
                                 }
-                                // Strictly accept only HTTP/HTTPS URLs (never arbitrary commands)
                                 if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
                                     latestIptvUrl = rawUrl
                                     runOnUiThread {
                                         val safeUrl = rawUrl.replace("'", "")
-                                        binding.kpTvWebview.evaluateJavascript(
+                                        webView.evaluateJavascript(
                                             "window.dispatchEvent(new CustomEvent('kptv-iptv-url', { detail: '$safeUrl' }));",
                                             null
                                         )
@@ -308,28 +321,83 @@ class MainActivity : AppCompatActivity() {
             "<div style='width:100%;max-width:400px;background:#0f172a;border:1px solid #38bdf8;border-radius:20px;padding:22px;'>" +
             "<div style='font-size:11px;color:#38bdf8;font-weight:bold;margin-bottom:6px;'>KP TV • UNIVERSAL QR INPUT (PIN: $activeQrToken)</div>" +
             "<h2 style='margin:0 0 8px;'>Send URL to KP TV</h2>" +
-            "<p style='font-size:13px;color:#94a3b8;margin:0 0 16px;'>Paste your M3U playlist, M3U8/MP4 online video stream, GitHub repository, or backup URL below and tap Send.</p>" +
+            "<p style='font-size:13px;color:#94a3b8;margin:0 0 16px;'>Paste your M3U8/MP4 online video stream, GitHub repository, or backup URL below and tap Send.</p>" +
             "<form method='POST' action='/iptv'>" +
             "<input name='playlistUrl' type='url' placeholder='https://...' required style='width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #334155;background:#020617;color:#fff;margin-bottom:14px;'/>" +
             "<button type='submit' style='width:100%;padding:13px;border-radius:12px;border:none;background:#0284c7;color:#fff;font-weight:bold;font-size:15px;'>Send URL to KP TV</button>" +
             "</form>" + banner + "</div></body></html>"
     }
 
+    @Suppress("DEPRECATION")
     private fun enableImmersiveFullscreen() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        try {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                )
+        } catch (_: Exception) {
         }
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun buildAssetResponse(
+        mimeType: String,
+        encoding: String?,
+        inputStream: InputStream,
+        cacheControl: String
+    ): WebResourceResponse {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            val headers = mapOf(
+                "Access-Control-Allow-Origin" to "*",
+                "Cache-Control" to cacheControl
+            )
+            WebResourceResponse(mimeType, encoding, 200, "OK", headers, inputStream)
+        } else {
+            WebResourceResponse(mimeType, encoding, inputStream)
+        }
+    }
+
+    private fun interceptLocalAssetUri(uri: Uri): WebResourceResponse? {
+        if (!uri.host.equals(LOCAL_HOST, ignoreCase = true)) {
+            return null
+        }
+
+        var relPath = uri.path?.removePrefix("/") ?: "index.html"
+        if (relPath.isEmpty()) relPath = "index.html"
+
+        if (relPath.startsWith("app-icon/")) {
+            val pkg = relPath.removePrefix("app-icon/").removeSuffix(".png").trim()
+            val pngStream = appsRepo.getAppIconPngStream(pkg)
+            if (pngStream != null) {
+                return buildAssetResponse("image/png", null, pngStream, "public, max-age=3600")
+            }
+        }
+
+        val assetPath = "www/$relPath"
+        return try {
+            val inputStream = assets.open(assetPath)
+            val mimeType = resolveMimeType(relPath)
+            val isTextAsset = mimeType.startsWith("text/") ||
+                mimeType == "application/javascript" ||
+                mimeType == "application/json" ||
+                mimeType == "image/svg+xml"
+            val encoding = if (isTextAsset) "UTF-8" else null
+            buildAssetResponse(mimeType, encoding, inputStream, "no-cache")
+        } catch (_: Exception) {
+            null
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
-        val webView = binding.kpTvWebview
         webView.setBackgroundColor(Color.parseColor("#030712"))
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.overScrollMode = View.OVER_SCROLL_NEVER
@@ -352,7 +420,9 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = false
             allowContentAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
         }
 
         webView.addJavascriptInterface(AndroidTvBridge(), "AndroidTvBridge")
@@ -362,44 +432,28 @@ class MainActivity : AppCompatActivity() {
                 view: WebView?,
                 request: WebResourceRequest?
             ): WebResourceResponse? {
-                val uri = request?.url ?: return null
-                if (!uri.host.equals(LOCAL_HOST, ignoreCase = true)) {
-                    return super.shouldInterceptRequest(view, request)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    val uri = request?.url ?: return null
+                    val localResp = interceptLocalAssetUri(uri)
+                    if (localResp != null) return localResp
                 }
+                return super.shouldInterceptRequest(view, request)
+            }
 
-                var relPath = uri.path?.removePrefix("/") ?: "index.html"
-                if (relPath.isEmpty()) relPath = "index.html"
-
-                if (relPath.startsWith("app-icon/")) {
-                    val pkg = relPath.removePrefix("app-icon/").removeSuffix(".png").trim()
-                    val pngStream = appsRepo.getAppIconPngStream(pkg)
-                    if (pngStream != null) {
-                        val headers = mapOf(
-                            "Access-Control-Allow-Origin" to "*",
-                            "Cache-Control" to "public, max-age=3600"
-                        )
-                        return WebResourceResponse("image/png", null, 200, "OK", headers, pngStream)
+            @Deprecated("Deprecated in Java")
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                url: String?
+            ): WebResourceResponse? {
+                if (!url.isNullOrEmpty()) {
+                    try {
+                        val localResp = interceptLocalAssetUri(Uri.parse(url))
+                        if (localResp != null) return localResp
+                    } catch (_: Exception) {
                     }
                 }
-
-                val assetPath = "www/$relPath"
-
-                return try {
-                    val inputStream = assets.open(assetPath)
-                    val mimeType = resolveMimeType(relPath)
-                    val isTextAsset = mimeType.startsWith("text/") ||
-                        mimeType == "application/javascript" ||
-                        mimeType == "application/json" ||
-                        mimeType == "image/svg+xml"
-                    val encoding = if (isTextAsset) "UTF-8" else null
-                    val headers = mapOf(
-                        "Access-Control-Allow-Origin" to "*",
-                        "Cache-Control" to "no-cache"
-                    )
-                    WebResourceResponse(mimeType, encoding, 200, "OK", headers, inputStream)
-                } catch (_: Exception) {
-                    null
-                }
+                @Suppress("DEPRECATION")
+                return super.shouldInterceptRequest(view, url)
             }
         }
 
@@ -419,7 +473,7 @@ class MainActivity : AppCompatActivity() {
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 )
-                binding.kpTvWebview.visibility = View.GONE
+                webView.visibility = View.GONE
                 enableImmersiveFullscreen()
             }
 
@@ -429,9 +483,9 @@ class MainActivity : AppCompatActivity() {
                 customFullscreenView = null
                 customViewCallback?.onCustomViewHidden()
                 customViewCallback = null
-                binding.kpTvWebview.visibility = View.VISIBLE
+                webView.visibility = View.VISIBLE
                 enableImmersiveFullscreen()
-                binding.kpTvWebview.requestFocus()
+                webView.requestFocus()
             }
         }
     }
@@ -491,7 +545,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (jsKey != null) {
-                binding.kpTvWebview.evaluateJavascript(
+                webView.evaluateJavascript(
                     "window.dispatchEvent(new KeyboardEvent('keydown', { key: '$jsKey', bubbles: true }));",
                     null
                 )

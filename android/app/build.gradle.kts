@@ -9,16 +9,24 @@ android {
 
     defaultConfig {
         applicationId = "com.kptv.launcher"
-        // API 21 (Android 5.0 Lollipop) ensures maximum compatibility with Iconic 32" Smart TV & Cloud TV OS
-        minSdk = 21
-        targetSdk = 34
-        versionCode = 9
-        versionName = "2.9.0"
+        // minSdk 19 + targetSdk 28 (Android 9 Pie) ensures 100% installation & runtime support on Iconic TV & Cloud TV OS firmware
+        minSdk = 19
+        targetSdk = 28
+        versionCode = 10
+        versionName = "3.0.0"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
@@ -31,26 +39,19 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "1.8"
     }
 
     buildFeatures {
-        viewBinding = true
+        viewBinding = false
     }
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.google.material)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.leanback)
-    implementation(libs.androidx.recyclerview)
-    implementation(libs.androidx.cardview)
-    implementation(libs.kotlinx.coroutines.android)
+    // Pure Android framework SDK + Kotlin stdlib -> compiles into a single ultra-fast classes.dex (~1.4 MB APK)
 }

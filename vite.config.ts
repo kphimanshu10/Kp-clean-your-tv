@@ -13,6 +13,8 @@ export default defineConfig(() => {
       },
     },
     build: {
+      target: ['es2017', 'chrome66'],
+      cssTarget: 'chrome66',
       sourcemap: false,
       chunkSizeWarningLimit: 2000,
     },

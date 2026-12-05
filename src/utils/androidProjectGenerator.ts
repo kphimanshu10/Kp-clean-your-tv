@@ -92,16 +92,25 @@ android {
 
     defaultConfig {
         applicationId = "com.kptv.launcher"
-        // API 21 (Android 5.0 Lollipop) ensures maximum compatibility with Iconic 32" Smart TV & Cloud TV OS
-        minSdk = 21
-        targetSdk = 34
-        versionCode = 9
-        versionName = "2.9.0"
+        // minSdk 19 (Android 4.4+) & targetSdk 28 (Android 9.0 Pie) ensure 100% compatibility
+        // with Iconic TV Android 9 Cloud TV firmware TV OS & AOSP package installers
+        minSdk = 19
+        targetSdk = 28
+        versionCode = 10
+        versionName = "3.0.0"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
@@ -114,35 +123,28 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "1.8"
     }
 
     buildFeatures {
-        viewBinding = true
+        viewBinding = false
     }
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.google.material)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.leanback)
-    implementation(libs.androidx.recyclerview)
-    implementation(libs.androidx.cardview)
-    implementation(libs.kotlinx.coroutines.android)
+    // Pure Android framework Activity (Single-DEX classes.dex for Android 9 Cloud TV OS)
 }
 `,
 
   'app/src/main/AndroidManifest.xml': `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- TV Hardware Features (required="false" ensures compatibility with both Leanback & AOSP Cloud TV OS) -->
+    <!-- TV Hardware Features (required="false" ensures compatibility with Iconic TV Android 9 Cloud TV firmware TV OS & Leanback) -->
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
@@ -158,28 +160,14 @@ dependencies {
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="false" />
 
-    <!-- Minimum Required Permissions (No advertising SDKs, no destructive permissions) -->
+    <!-- Minimum Required Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
-    <!-- Android 11+ (API 30+) Package Visibility Queries for Launchable TV & Standard Applications -->
-    <!-- Uses explicit intent queries instead of broad package permissions -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-        </intent>
-    </queries>
 
     <application
         android:allowBackup="true"
@@ -198,7 +186,7 @@ dependencies {
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
             android:stateNotNeeded="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density">
 
             <intent-filter>
@@ -1222,8 +1210,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val LOCAL_HOST = "kptv.local"
-        private const val APP_VERSION = "2.9.0"
-        private const val START_URL = "https://kptv.local/index.html?v=2.9.0-b9"
+        private const val APP_VERSION = "3.0.0"
+        private const val START_URL = "https://kptv.local/index.html?v=3.0.0-b10"
         private const val QR_SERVER_PORT = 8765
         private const val REQ_CODE_DEFAULT_HOME = 4010
         private const val PREFS_NAME = "kptv_launcher_prefs"

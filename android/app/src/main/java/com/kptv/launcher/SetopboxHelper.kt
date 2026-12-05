@@ -91,8 +91,10 @@ object SetopboxHelper {
         )
         for (pkg in candidatePackages) {
             try {
-                val intent = pm.getLeanbackLaunchIntentForPackage(pkg)
-                    ?: pm.getLaunchIntentForPackage(pkg)
+                val leanback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    pm.getLeanbackLaunchIntentForPackage(pkg)
+                } else null
+                val intent = leanback ?: pm.getLaunchIntentForPackage(pkg)
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     intent.putExtra("source", port)
@@ -116,7 +118,10 @@ object SetopboxHelper {
                     l == "tv" || l == "hdmi" || l == "av" || l == "source"
             }
             if (tvApp != null) {
-                val launch = pm.getLeanbackLaunchIntentForPackage(tvApp.packageName)
+                val leanback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    pm.getLeanbackLaunchIntentForPackage(tvApp.packageName)
+                } else null
+                val launch = leanback
                     ?: pm.getLaunchIntentForPackage(tvApp.packageName)
                     ?: if (!tvApp.activityName.isNullOrEmpty()) {
                         Intent(Intent.ACTION_MAIN).apply {

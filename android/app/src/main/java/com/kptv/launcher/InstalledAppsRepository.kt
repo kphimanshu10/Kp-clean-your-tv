@@ -179,11 +179,13 @@ class InstalledAppsRepository(private val context: Context) {
         // Direct PackageManager intent fallback
         val pm = context.packageManager
         try {
-            val leanback = pm.getLeanbackLaunchIntentForPackage(trimmed)
-            if (leanback != null) {
-                leanback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(leanback)
-                return true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                val leanback = pm.getLeanbackLaunchIntentForPackage(trimmed)
+                if (leanback != null) {
+                    leanback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(leanback)
+                    return true
+                }
             }
             val standard = pm.getLaunchIntentForPackage(trimmed)
             if (standard != null) {
@@ -235,11 +237,13 @@ class InstalledAppsRepository(private val context: Context) {
     fun launchApp(entry: AppEntry): Boolean {
         val pm = context.packageManager
         try {
-            val leanback = pm.getLeanbackLaunchIntentForPackage(entry.packageName)
-            if (leanback != null) {
-                leanback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(leanback)
-                return true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                val leanback = pm.getLeanbackLaunchIntentForPackage(entry.packageName)
+                if (leanback != null) {
+                    leanback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(leanback)
+                    return true
+                }
             }
             val standard = pm.getLaunchIntentForPackage(entry.packageName)
             if (standard != null) {

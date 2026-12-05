@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -53,7 +51,7 @@ class CricketScoreService(private val context: Context) {
         return obj.toString()
     }
 
-    suspend fun fetchLiveScore(): CricketScoreState = withContext(Dispatchers.IO) {
+    fun fetchLiveScore(): CricketScoreState {
         val nowTime = SimpleDateFormat("hh:mm:ss a", Locale.getDefault()).format(Date())
 
         val apiKey = getApiKey()
@@ -61,7 +59,7 @@ class CricketScoreService(private val context: Context) {
         val isCustomFeed = apiUrl.isNotEmpty() && !apiUrl.contains("api.cricapi.com")
 
         if (apiKey.isEmpty() && !isCustomFeed) {
-            return@withContext CricketScoreState(
+            return CricketScoreState(
                 status = "unconfigured",
                 matchTitle = "Live Cricket Score",
                 matchSubtitle = "Press OK to configure API",
@@ -77,7 +75,7 @@ class CricketScoreService(private val context: Context) {
         }
 
         if (!isNetworkConnected()) {
-            return@withContext CricketScoreState(
+            return CricketScoreState(
                 status = "offline",
                 matchTitle = "Live Cricket Score",
                 matchSubtitle = "Network Offline",
@@ -92,7 +90,7 @@ class CricketScoreService(private val context: Context) {
             )
         }
 
-        try {
+        return try {
             val fullUrl = if (apiKey.isNotEmpty() && !apiUrl.contains("apikey=")) {
                 val sep = if (apiUrl.contains("?")) "&" else "?"
                 "${apiUrl}${sep}apikey=${apiKey}&offset=0"
@@ -109,13 +107,13 @@ class CricketScoreService(private val context: Context) {
 
             val code = conn.responseCode
             if (code == 401 || code == 403) {
-                return@withContext errorState("Authentication error (HTTP $code)", nowTime)
+                return errorState("Authentication error (HTTP $code)", nowTime)
             }
             if (code == 429) {
-                return@withContext errorState("Quota exceeded (HTTP 429)", nowTime)
+                return errorState("Quota exceeded (HTTP 429)", nowTime)
             }
             if (code != 200) {
-                return@withContext errorState("HTTP $code from score service", nowTime)
+                return errorState("HTTP $code from score service", nowTime)
             }
 
             val reader = BufferedReader(InputStreamReader(conn.inputStream))
@@ -123,17 +121,17 @@ class CricketScoreService(private val context: Context) {
             val json = try {
                 JSONObject(body)
             } catch (_: Exception) {
-                return@withContext errorState("Invalid JSON response from server", nowTime)
+                return errorState("Invalid JSON response from server", nowTime)
             }
 
             if (json.optString("status") == "failure") {
                 val reason = json.optString("reason", "API error")
-                return@withContext errorState(reason, nowTime)
+                return errorState(reason, nowTime)
             }
 
             val dataArr = json.optJSONArray("data")
             if (dataArr == null || dataArr.length() == 0) {
-                return@withContext errorState("No active matches found", nowTime)
+                return errorState("No active matches found", nowTime)
             }
 
             val matchObj = dataArr.getJSONObject(0)
