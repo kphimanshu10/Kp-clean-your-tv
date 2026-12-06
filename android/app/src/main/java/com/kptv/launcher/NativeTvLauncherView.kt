@@ -6,8 +6,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -462,9 +464,11 @@ class NativeTvLauncherView(
                 LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.START
             ).apply {
-                leftMargin = dp(48)
-                topMargin = dp(92)
+                leftMargin = dp(44)
+                topMargin = dp(86)
             }
+            background = createWaterGlassyClockDrawable()
+            setPadding(dp(24), dp(14), dp(26), dp(16))
         }
 
         val timeRow = LinearLayout(context).apply {
@@ -477,28 +481,65 @@ class NativeTvLauncherView(
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 68f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(12f, 0f, 4f, Color.argb(140, 13, 62, 138))
+            setShadowLayer(14f, 0f, 5f, Color.argb(195, 6, 38, 74))
             includeFontPadding = false
+            paint.shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                dp(74).toFloat(),
+                intArrayOf(
+                    Color.rgb(255, 255, 255),
+                    Color.rgb(224, 242, 254),
+                    Color.rgb(125, 211, 252),
+                    Color.rgb(240, 249, 255)
+                ),
+                floatArrayOf(0f, 0.42f, 0.72f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         clockAmPmText = TextView(context).apply {
             text = "PM"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(224, 242, 254))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(10f, 0f, 3f, Color.argb(140, 13, 62, 138))
+            setShadowLayer(12f, 0f, 4f, Color.argb(195, 6, 38, 74))
             setPadding(dp(8), 0, 0, dp(8))
+            paint.shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                dp(30).toFloat(),
+                intArrayOf(
+                    Color.rgb(255, 255, 255),
+                    Color.rgb(186, 230, 253),
+                    Color.rgb(125, 211, 252)
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         timeRow.addView(clockTimeText)
         timeRow.addView(clockAmPmText)
         col.addView(timeRow)
 
         val lineDivider = View(context).apply {
-            setBackgroundColor(Color.argb(200, 255, 255, 255))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.argb(75, 186, 230, 253),
+                    Color.argb(235, 255, 255, 255),
+                    Color.argb(210, 125, 211, 252),
+                    Color.argb(75, 186, 230, 253)
+                )
+            ).apply {
+                cornerRadius = dp(2).toFloat()
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT,
                 dp(2)
             ).apply {
-                topMargin = dp(6)
+                topMargin = dp(7)
                 bottomMargin = dp(8)
             }
         }
@@ -506,14 +547,103 @@ class NativeTvLauncherView(
 
         clockDateText = TextView(context).apply {
             text = "Sat, 05 Dec 2026"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(232, 248, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(10f, 0f, 2f, Color.argb(140, 13, 62, 138))
+            setShadowLayer(12f, 0f, 3f, Color.argb(190, 6, 38, 74))
         }
         col.addView(clockDateText)
 
         return col
+    }
+
+    /**
+     * Builds a translucent liquid-water glassy capsule drawable with top meniscus specular reflection,
+     * refractive aqua-cyan glass body, and dual crystal border rims.
+     */
+    private fun createWaterGlassyClockDrawable(): Drawable {
+        val w = dp(340)
+        val h = dp(156)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val radius = dp(28).toFloat()
+        val outerRect = RectF(dp(2).toFloat(), dp(2).toFloat(), (w - dp(2)).toFloat(), (h - dp(2)).toFloat())
+
+        // 1. Liquid water refractive glass fill
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                h.toFloat(),
+                intArrayOf(
+                    Color.argb(92, 224, 242, 254),
+                    Color.argb(54, 14, 116, 144),
+                    Color.argb(68, 8, 47, 73),
+                    Color.argb(96, 56, 189, 248)
+                ),
+                floatArrayOf(0f, 0.42f, 0.78f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(outerRect, radius, radius, bodyPaint)
+
+        // 2. Top water-droplet meniscus specular highlight band
+        val glossRect = RectF(
+            dp(6).toFloat(),
+            dp(5).toFloat(),
+            (w - dp(6)).toFloat(),
+            h * 0.48f
+        )
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                0f,
+                glossRect.top,
+                0f,
+                glossRect.bottom,
+                intArrayOf(
+                    Color.argb(115, 255, 255, 255),
+                    Color.argb(38, 186, 230, 253),
+                    Color.argb(0, 186, 230, 253)
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(glossRect, radius * 0.85f, radius * 0.85f, glossPaint)
+
+        // 3. Inner caustic aqua rim border
+        val innerRect = RectF(dp(4).toFloat(), dp(4).toFloat(), (w - dp(4)).toFloat(), (h - dp(4)).toFloat())
+        val innerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+            color = Color.argb(95, 255, 255, 255)
+        }
+        canvas.drawRoundRect(innerRect, radius - dp(2), radius - dp(2), innerBorderPaint)
+
+        // 4. Crisp outer water-glass specular border rim
+        val outerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            shader = LinearGradient(
+                0f,
+                0f,
+                w.toFloat(),
+                h.toFloat(),
+                intArrayOf(
+                    Color.argb(220, 255, 255, 255),
+                    Color.argb(145, 125, 211, 252),
+                    Color.argb(200, 186, 230, 253)
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(outerRect, radius, radius, outerBorderPaint)
+
+        return BitmapDrawable(context.resources, bmp)
     }
 
     /**

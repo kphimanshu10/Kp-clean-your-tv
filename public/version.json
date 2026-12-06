@@ -5,15 +5,15 @@
   "versionCode": 16,
   "releaseDate": "2026-12-05",
   "downloadUrl": "/kp-tv-launcher-debug.apk",
-  "fileSizeBytes": 849753,
-  "downloadSizeBytes": 849753,
-  "sha256": "277be5b9515761e2b3cd982566d48b1da30686979ca43e78d62bbfc7af9b1048",
+  "fileSizeBytes": 751360,
+  "downloadSizeBytes": 751360,
+  "sha256": "07b5b5ae77ae6089dbf49e2bd7a7a39d07786ad8136974334a9ea9f680814df5",
   "minAndroidSdk": 19,
   "targetAndroidSdk": 28,
   "releaseNotes": [
-    "Max 8 Apps in Bottom Dock Bar: Pin up to 8 installed apps in the bottom dock bar with responsive sizing so all 8 fit cleanly.",
-    "100% Offline Pinned Dock Apps: Pinned apps (labels, packages, and cached icons) are persisted in device-protected offline storage and queried with Direct-Boot flags so they always appear immediately without internet.",
-    "Clean Header & App Drawer: Removed Source, Link Player, Setopbox HDMI 1, and AV Input buttons from both the top-right header and App Drawer header.",
-    "Pre-built & v1+v2+v3 signed APK (849,753 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
+    "Updated Default Lord Hanuman Wallpaper: Packaged high-contrast Lord Hanuman close-up wallpaper directly into the native APK and live TV preview.",
+    "Water-Glassy Time & Date Clock: Styled the left hero clock and date with a refractive liquid-water glass capsule, top meniscus specular reflection sheen, and crystal aqua-glass gradient digits.",
+    "Max 8 Apps in Bottom Dock Bar & 100% Offline Pinned Apps: Pin up to 8 installed apps in the bottom dock bar with full offline snapshot persistence.",
+    "Pre-built & v1+v2+v3 signed APK (751,360 bytes) published across repository root, releases/, and public/ for immediate GitHub and TV download."
   ]
 }

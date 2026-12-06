@@ -1,5 +1,5 @@
 export const DEFAULT_WALLPAPER_ASSET_URL =
-  '/assets/aistudio/file_000000000a548208851e60f265c0ade9_c388eb83.png';
+  '/assets/aistudio/360_F_1671282415_Jdc1mVYoGkL3iyU8AukxOn2MlPDZMLb6_22541832.jpg';
 
 export interface WallpaperPreset {
   id: string;

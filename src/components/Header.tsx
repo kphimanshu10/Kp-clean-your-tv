@@ -199,22 +199,52 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* Left Hero Clock & Date (Matching Reference Image Layout) */}
-      <div className="absolute left-[72px] top-[142px] inline-flex flex-col items-start">
-        <div className="flex items-baseline">
+      {/* Left Hero Clock & Date — Water Glassy Appearance */}
+      <div
+        className="absolute left-[64px] top-[128px] inline-flex flex-col items-start px-7 pt-4 pb-5 rounded-[30px] overflow-hidden backdrop-blur-xl"
+        style={{
+          background:
+            'linear-gradient(165deg, rgba(224, 242, 254, 0.34) 0%, rgba(56, 189, 248, 0.16) 44%, rgba(8, 47, 73, 0.24) 76%, rgba(125, 211, 252, 0.32) 100%)',
+          border: '1.5px solid rgba(224, 242, 254, 0.62)',
+          boxShadow:
+            '0 18px 40px -10px rgba(3, 22, 46, 0.65), 0 4px 16px rgba(56, 189, 248, 0.25), inset 0 2px 3px rgba(255, 255, 255, 0.85), inset 0 -3px 10px rgba(56, 189, 248, 0.45), inset 0 0 22px rgba(186, 230, 253, 0.22)',
+        }}
+      >
+        {/* Top Water-Droplet Meniscus Specular Reflection Sheen */}
+        <div
+          className="pointer-events-none absolute inset-x-2 top-1 h-[46%] rounded-t-[24px]"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(186, 230, 253, 0.16) 58%, rgba(186, 230, 253, 0) 100%)',
+          }}
+        />
+
+        <div className="relative z-10 flex items-baseline">
           <span
-            className="text-[108px] font-bold tracking-tight text-white leading-none tabular-nums"
+            className="text-[104px] font-extrabold tracking-tight leading-none tabular-nums"
             style={{
-              textShadow: '0 4px 18px rgba(13, 62, 138, 0.45)',
+              backgroundImage:
+                'linear-gradient(180deg, #ffffff 0%, #e0f2fe 38%, #7dd3fc 68%, #f0f9ff 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              WebkitTextStroke: '1.2px rgba(255, 255, 255, 0.68)',
+              filter:
+                'drop-shadow(0 2px 2px rgba(255, 255, 255, 0.45)) drop-shadow(0 6px 16px rgba(6, 38, 74, 0.78))',
             }}
           >
             {timeStr}
           </span>
           {periodStr && (
             <span
-              className="text-[40px] font-bold text-white leading-none ml-3 tracking-wide"
+              className="text-[38px] font-extrabold leading-none ml-3 tracking-wide"
               style={{
-                textShadow: '0 3px 12px rgba(13, 62, 138, 0.45)',
+                backgroundImage:
+                  'linear-gradient(180deg, #ffffff 0%, #bae6fd 52%, #7dd3fc 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                WebkitTextStroke: '0.8px rgba(255, 255, 255, 0.62)',
+                filter:
+                  'drop-shadow(0 1px 1px rgba(255, 255, 255, 0.4)) drop-shadow(0 4px 12px rgba(6, 38, 74, 0.78))',
               }}
             >
               {periodStr}
@@ -222,15 +252,23 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Crisp Horizontal Divider Line */}
-        <div className="w-full h-[1.5px] bg-white/75 mt-3.5 mb-3.5 rounded-full shadow-[0_1px_4px_rgba(13,62,138,0.3)]" />
+        {/* Refractive Water-Glass Horizontal Divider Line */}
+        <div
+          className="relative z-10 w-full h-[2px] mt-3.5 mb-3.5 rounded-full"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(186, 230, 253, 0.32) 0%, rgba(255, 255, 255, 0.95) 45%, rgba(125, 211, 252, 0.88) 75%, rgba(186, 230, 253, 0.32) 100%)',
+            boxShadow: '0 1px 6px rgba(56, 189, 248, 0.55)',
+          }}
+        />
 
-        {/* Formatted Date */}
+        {/* Formatted Date in Crystal Water-Glass Tint */}
         {showDate && (
           <span
-            className="text-[34px] font-semibold text-white tracking-tight leading-none"
+            className="relative z-10 text-[32px] font-bold tracking-tight leading-none text-[#eefaff]"
             style={{
-              textShadow: '0 2px 12px rgba(13, 62, 138, 0.45)',
+              textShadow:
+                '0 1px 2px rgba(255, 255, 255, 0.55), 0 4px 14px rgba(6, 38, 74, 0.85)',
             }}
           >
             {dateStr}
